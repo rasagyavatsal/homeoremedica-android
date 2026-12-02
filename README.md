@@ -58,12 +58,13 @@ EMULATOR_HOST = user@192.168.1.20
 ```
 
 The make commands start it and tunnel adb over SSH; `make local` still reaches `npm start` here through
-`adb reverse`.
+`adb reverse`. On that machine itself, leave `EMULATOR_HOST` unset: the same commands start, stop and
+restart the service there.
 
 ```sh
 make connect      # connect adb without a window
 make disconnect   # close the tunnel, leave the emulator running
-make restart      # restart the remote emulator
+make restart      # restart the emulator
 make stop         # stop it
 ```
 
