@@ -40,6 +40,11 @@ make e2e          # end-to-end tests; TEST=ChatTest runs one class
 so it needs homeoremedica-server checked out beside this repository (or `SERVER_DIR`) with `npm install`,
 plus Node and Java. The device reaches them through `adb reverse`.
 
+The e2e tests can also run on GitHub Actions, on an emulator there, but only when started by hand from the
+Actions tab or with `gh workflow run e2e.yml`. It takes an optional test class, like `TEST`, and the
+homeoremedica-server branch to test against, `main` by default. The reports and the server and emulator
+logs are saved with the run.
+
 ### Remote emulator
 
 To run the emulator on another Linux machine, install the Android SDK there, and run
