@@ -8,7 +8,7 @@
 # That machine runs the emulator as the systemd user service $(EMULATOR_SERVICE), with its adb port on 5555
 # (see "Remote emulator" in README.md). `make connect` starts the service if it's stopped and tunnels this
 # machine's port $(ADB_PORT) to it over SSH. `make stop` shuts it down, as does closing the window `make emu`
-# opens. `make local` forwards the device's port $(API_PORT) to this machine with `adb reverse`, so
+# opens. Without EMULATOR_HOST, on the machine that has that service, the same commands run it there. `make local` forwards the device's port $(API_PORT) to this machine with `adb reverse`, so
 # 127.0.0.1:$(API_PORT) in the app reaches `npm start` here.
 
 -include local.mk
@@ -21,6 +21,10 @@ API_PORT ?= 8000
 APP_ID := com.rasagyavatsal.homeoremedica
 LAUNCH := $(APP_ID)/io.github.rasagyavatsal.homeoremedica.MainActivity
 GRADLE := ./gradlew
+
+ifeq ($(strip $(EMULATOR_HOST)),)
+LOCAL_SERVICE := $(shell systemctl --user cat $(EMULATOR_SERVICE) >/dev/null 2>&1 && echo yes)
+endif
 
 ifneq ($(strip $(EMULATOR_HOST)),)
 SERIAL := 127.0.0.1:$(ADB_PORT)
@@ -37,17 +41,17 @@ help:
 	@echo "make emu         open the emulator's screen in a window; closing it stops a remote emulator"
 	@echo "make connect     connect adb to the device without a window"
 	@echo "make disconnect  close the tunnel to the remote emulator and leave it running"
-	@echo "make stop        stop the remote emulator"
+	@echo "make stop        stop the emulator service"
 	@echo "make install     build the debug app and install it"
 	@echo "make run         install and open the app"
 	@echo "make local       install and open a build that uses npm start on this machine"
-	@echo "make restart     restart the remote emulator"
+	@echo "make restart     restart the emulator service"
 	@echo "make logs        follow the app's log"
 	@echo "make shot        save a screenshot to build/screenshots/"
 	@echo "make test        run the unit tests"
 	@echo "make e2e         run the end-to-end tests on the device; TEST=ChatTest runs one class"
 	@echo
-	@echo "Device: $(if $(SERIAL),remote emulator on $(EMULATOR_HOST),the one adb sees)"
+	@echo "Device: $(if $(SERIAL),remote emulator on $(EMULATOR_HOST),$(if $(LOCAL_SERVICE),the $(EMULATOR_SERVICE) service on this machine,the one adb sees))"
 
 connect:
 ifneq ($(strip $(EMULATOR_HOST)),)
@@ -57,6 +61,9 @@ ifneq ($(strip $(EMULATOR_HOST)),)
 	@ssh -S "$(TUNNEL)" $(EMULATOR_HOST) 'systemctl --user is-active -q $(EMULATOR_SERVICE) || \
 	  { echo "Starting the emulator on $$(hostname)"; systemctl --user start $(EMULATOR_SERVICE); }'
 	@adb connect $(SERIAL) >/dev/null 2>&1 || true
+else ifneq ($(LOCAL_SERVICE),)
+	@systemctl --user is-active -q $(EMULATOR_SERVICE) || \
+	  { echo "Starting the emulator"; systemctl --user start $(EMULATOR_SERVICE); }
 endif
 	@printf 'Waiting for the device to finish booting'; tries=0; \
 	until [ "$$($(ADB) shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do \
@@ -85,6 +92,9 @@ ifneq ($(strip $(EMULATOR_HOST)),)
 	@ssh $(EMULATOR_HOST) 'systemctl --user stop $(EMULATOR_SERVICE)'
 	@$(MAKE) --no-print-directory disconnect >/dev/null
 	@echo "Stopped the emulator on $(EMULATOR_HOST)."
+else ifneq ($(LOCAL_SERVICE),)
+	@systemctl --user stop $(EMULATOR_SERVICE)
+	@echo "Stopped the emulator."
 else
 	@echo "EMULATOR_HOST isn't set; stop your local emulator yourself." >&2; exit 1
 endif
@@ -111,6 +121,9 @@ local: connect
 restart:
 ifneq ($(strip $(EMULATOR_HOST)),)
 	ssh $(EMULATOR_HOST) 'systemctl --user restart $(EMULATOR_SERVICE)'
+	@echo "Restarting; run make connect to wait for it."
+else ifneq ($(LOCAL_SERVICE),)
+	systemctl --user restart $(EMULATOR_SERVICE)
 	@echo "Restarting; run make connect to wait for it."
 else
 	@echo "EMULATOR_HOST isn't set; restart your local emulator or device yourself." >&2; exit 1
