@@ -1,9 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,13 +17,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -193,7 +189,7 @@ private fun InlineText(
     val chips = numbers.associate { number ->
         val digits = number.toString().length
         "$CITATION_PREFIX$number" to InlineTextContent(
-            // A 19px chip wide enough for its digits, with the web app's 2px and 1px side margins.
+            // A 19sp chip wide enough for its digits, with 2dp and 1dp side margins.
             Placeholder(width = (maxOf(19f, 10f + digits * 6.5f) + 3f).sp, height = 19.sp, PlaceholderVerticalAlign.TextCenter),
         ) { CitationChip(number, onCitation, label(number)) }
     }

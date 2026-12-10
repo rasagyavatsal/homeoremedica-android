@@ -1,18 +1,11 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.rasagyavatsal.homeoremedica.R
 
@@ -62,15 +55,4 @@ object Icons {
             0xFFEA4335 to "M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4Z",
         )) addPath(pathData = addPathNodes(path), fill = SolidColor(Color(color)))
     }.build()
-}
-
-/** An icon in [color], or in its own colours when [color] is unspecified. */
-@Composable
-fun Icon(icon: ImageVector, color: Color, size: Dp, modifier: Modifier = Modifier, contentDescription: String? = null) {
-    Image(
-        painter = rememberVectorPainter(icon),
-        contentDescription = contentDescription,
-        modifier = modifier.size(size),
-        colorFilter = if (color.isSpecified) ColorFilter.tint(color) else null,
-    )
 }
