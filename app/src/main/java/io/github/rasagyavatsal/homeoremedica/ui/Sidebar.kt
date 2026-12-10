@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
@@ -148,16 +150,21 @@ fun Sidebar(
     }
 }
 
-/** Starts a new chat: an extended floating action button, flat within the drawer. */
+/**
+ * Starts a new chat: an extended floating action button, flat within the drawer. It fills the content slot itself:
+ * the text-and-icon overload clears its label's semantics, which leaves the button without a name.
+ */
 @Composable
 private fun NewChatButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ExtendedFloatingActionButton(
-        text = { Text("New chat") },
-        icon = { Icon(Icons.NewChat, contentDescription = null) },
         onClick = onClick,
         modifier = modifier,
         elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
-    )
+    ) {
+        Icon(Icons.NewChat, contentDescription = null)
+        Spacer(Modifier.width(12.dp))
+        Text("New chat")
+    }
 }
 
 /** Filters the chats by title: the input field of a Material search bar. */
