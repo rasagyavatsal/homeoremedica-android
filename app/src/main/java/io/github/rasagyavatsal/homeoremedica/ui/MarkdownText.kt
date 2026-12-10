@@ -1,5 +1,9 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -12,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -158,15 +161,10 @@ private fun BlockView(
                 Blocks(block.blocks, style.copy(color = colors.onSurfaceVariant), colors, onCitation, label, passage)
             }
         }
-        is Block.CodeBlock -> Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(colors.surfaceContainerHigh)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            BasicText(block.code, style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, fontFamily = Fonts.mono), softWrap = false)
+        is Block.CodeBlock -> Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh) {
+            Box(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp)) {
+                BasicText(block.code, style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, fontFamily = Fonts.mono), softWrap = false)
+            }
         }
         Block.Rule -> HorizontalDivider()
     }
@@ -196,29 +194,21 @@ private fun InlineText(
     BasicText(text, style = style, inlineContent = chips)
 }
 
-/** A source's number in the text, in a small secondary container that opens the source. */
+/** A source's number in the text, as a Material badge in the secondary container, that opens the source. */
 @Composable
 private fun CitationChip(number: Int, onCitation: (Int) -> Unit, description: String) {
     val colors = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .padding(start = 2.dp, end = 1.dp)
-            .fillMaxSize()
-            .clip(RoundedCornerShape(6.dp))
-            .background(colors.secondaryContainer)
-            .clickable { onCitation(number) }
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            number.toString(),
-            style = MaterialTheme.typography.labelSmall.copy(
-                color = colors.onSecondaryContainer,
-                lineHeight = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum",
-            ),
-        )
+    Box(Modifier.fillMaxSize().padding(start = 2.dp, end = 1.dp), contentAlignment = Alignment.Center) {
+        Badge(
+            Modifier
+                .clip(CircleShape)
+                .clickable { onCitation(number) }
+                .semantics { contentDescription = description },
+            containerColor = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
+        ) {
+            Text(number.toString(), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+        }
     }
 }
 

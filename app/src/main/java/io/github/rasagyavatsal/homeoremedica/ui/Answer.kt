@@ -1,5 +1,8 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.ButtonGroupMenuState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.Badge
 import androidx.compose.material3.IconButtonDefaults
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -7,7 +10,6 @@ import android.content.Intent
 import android.content.Context
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.foundation.background
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
@@ -22,12 +24,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,14 +37,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.rasagyavatsal.homeoremedica.BuildConfig
@@ -96,15 +93,11 @@ fun Answer(
                     References(sources, remember(content, sources.size) { citedNumbers(content, sources.size) }, activeSource, onSource)
                 }
             }
+            val copy = GroupItem({ m, source -> CopyButton(content, m, source) }, { menu -> CopyMenuItem(content, menu) })
+            val share = GroupItem({ m, source -> ShareButton(content, m, source) }, { menu -> ShareMenuItem(content, menu) })
+            val flag = GroupItem({ m, source -> ReportButton(question, content, m, source) }, { menu -> ReportMenuItem(question, content, menu) })
             val buttons: @Composable RowScope.() -> Unit = {
-                if (compact) {
-                    CopyButton(content)
-                    ShareButton(content)
-                    ReportButton(question, content)
-                } else {
-                    ReportButton(question, content)
-                    CopyButton(content)
-                }
+                ActionGroup(if (compact) listOf(copy, share, flag) else listOf(flag, copy))
             }
             val row = @Composable {
                 if (actions != null) {
@@ -136,7 +129,7 @@ private val ActionInset = (48.dp - ActionIcon) / 2
 val LocalGutter = compositionLocalOf { 16.dp }
 
 /**
- * An assist chip under an answer that counts the passages it cites, or every passage it retrieved if it
+ * An assist chip under an answer, its first few numbers in badges, that counts the passages it cites, or every passage it retrieved if it
  * cites none; it opens the first of them, and the sheet swipes between the rest.
  */
 @Composable
@@ -152,21 +145,8 @@ private fun References(sources: List<Citation>, cited: Set<Int>, active: Int?, o
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (number in listed.take(3)) {
-                        Box(
-                            Modifier
-                                .defaultMinSize(minWidth = 20.dp)
-                                .height(20.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(colors.secondaryContainer)
-                                .padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                number.toString(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = colors.onSecondaryContainer,
-                                textAlign = TextAlign.Center,
-                            )
+                        Badge(containerColor = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
+                            Text(number.toString(), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
                         }
                     }
                 }
@@ -216,27 +196,51 @@ private fun share(context: Context, answer: String) {
 
 /** One of an answer's actions: a standard icon button, whose round shape squares off as it is pressed. */
 @Composable
-private fun ActionButton(icon: ImageVector, label: String, description: String = label, onClick: () -> Unit) {
+private fun ActionButton(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier,
+    interactions: MutableInteractionSource,
+    description: String = label,
+    onClick: () -> Unit,
+) {
     val compact = LocalCompact.current
-    IconButton(onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.semantics { onClick(label = label, action = null) }) {
+    IconButton(
+        onClick,
+        shapes = IconButtonDefaults.shapes(),
+        interactionSource = interactions,
+        modifier = modifier.semantics { onClick(label = label, action = null) },
+    ) {
         Icon(icon, contentDescription = description, Modifier.size(if (compact) ActionIcon else 20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun ReportButton(question: String, answer: String) {
+private fun ReportButton(question: String, answer: String, modifier: Modifier, interactions: MutableInteractionSource) {
     val context = LocalContext.current
-    ActionButton(Icons.Flag, "Report answer") { report(context, question, answer) }
+    ActionButton(Icons.Flag, "Report answer", modifier, interactions) { report(context, question, answer) }
 }
 
 @Composable
-private fun ShareButton(answer: String) {
+private fun ReportMenuItem(question: String, answer: String, menu: ButtonGroupMenuState) {
     val context = LocalContext.current
-    ActionButton(Icons.Share, "Share answer") { share(context, answer) }
+    GroupMenuItem("Report answer", menu) { report(context, question, answer) }
 }
 
 @Composable
-private fun CopyButton(text: String) {
+private fun ShareButton(answer: String, modifier: Modifier, interactions: MutableInteractionSource) {
+    val context = LocalContext.current
+    ActionButton(Icons.Share, "Share answer", modifier, interactions) { share(context, answer) }
+}
+
+@Composable
+private fun ShareMenuItem(answer: String, menu: ButtonGroupMenuState) {
+    val context = LocalContext.current
+    GroupMenuItem("Share answer", menu) { share(context, answer) }
+}
+
+@Composable
+private fun CopyButton(text: String, modifier: Modifier, interactions: MutableInteractionSource) {
     val clipboard = LocalClipboard.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -247,11 +251,20 @@ private fun CopyButton(text: String) {
             copied = false
         }
     }
-    ActionButton(if (copied) Icons.Check else Icons.Copy, "Copy answer", if (copied) "Copied" else "Copy answer") {
+    ActionButton(if (copied) Icons.Check else Icons.Copy, "Copy answer", modifier, interactions, if (copied) "Copied" else "Copy answer") {
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("HomeoRemedica answer", text)))
             copied = true
         }
+    }
+}
+
+@Composable
+private fun CopyMenuItem(text: String, menu: ButtonGroupMenuState) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    GroupMenuItem("Copy answer", menu) {
+        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("HomeoRemedica answer", text))) }
     }
 }

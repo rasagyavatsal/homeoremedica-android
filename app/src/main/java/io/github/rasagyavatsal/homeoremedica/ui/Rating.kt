@@ -1,5 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.activity.compose.BackHandler
@@ -11,7 +12,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,10 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -72,20 +68,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 // Ratings for answers and passages, and the feedback that follows them.
 
-private const val SPARKS = 6
 
 /**
  * Thumbs up and down. Pressing the chosen thumb again takes the rating back, unless [clears] is false;
@@ -102,23 +95,38 @@ fun RatingButtons(
     clears: Boolean = true,
     wave: Boolean = false,
 ) {
-    // Counts thumbs-ups, so each one plays its burst afresh.
-    var bursts by remember { mutableIntStateOf(0) }
     val haptics = LocalHapticFeedback.current
     val choose = { choice: Rating ->
         val next = if (rating == choice && clears) null else choice
-        if (next == Rating.Up && rating != Rating.Up) bursts++
         if (next != rating) haptics.performHapticFeedback(if (next == null) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
         onRate(next)
     }
-    Row(modifier.semantics { contentDescription = label }) {
-        Thumb(Rating.Up, rating, up, if (rating == Rating.Up) bursts else 0, wave && rating == null) { choose(Rating.Up) }
-        Thumb(Rating.Down, rating, down, 0, wave = false) { choose(Rating.Down) }
-    }
+    // The two thumbs as a standard button group, which widens the one pressed.
+    ActionGroup(
+        listOf(
+            GroupItem(
+                { m, source -> Thumb(Rating.Up, rating, up, wave && rating == null, m, source) { choose(Rating.Up) } },
+                { menu -> GroupMenuItem(up, menu) { choose(Rating.Up) } },
+            ),
+            GroupItem(
+                { m, source -> Thumb(Rating.Down, rating, down, wave = false, m, source) { choose(Rating.Down) } },
+                { menu -> GroupMenuItem(down, menu) { choose(Rating.Down) } },
+            ),
+        ),
+        modifier.semantics { contentDescription = label },
+    )
 }
 
 @Composable
-private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wave: Boolean, onClick: () -> Unit) {
+private fun Thumb(
+    choice: Rating,
+    rating: Rating?,
+    label: String,
+    wave: Boolean,
+    modifier: Modifier,
+    interactions: MutableInteractionSource,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val springs = MaterialTheme.motionScheme
     val chosen = rating == choice
@@ -160,9 +168,9 @@ private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wa
             checkedContainerColor = if (choice == Rating.Up) colors.primaryContainer else colors.secondaryContainer,
             checkedContentColor = if (choice == Rating.Up) colors.onPrimaryContainer else colors.onSecondaryContainer,
         ),
-        modifier = Modifier.graphicsLayer { this.alpha = alpha },
+        modifier = modifier.graphicsLayer { this.alpha = alpha },
+        interactionSource = interactions,
     ) {
-        if (burst > 0) key(burst) { Burst(colors.primary) }
         val icon: ImageVector = when (choice) {
             Rating.Up -> if (chosen) Icons.ThumbUpChosen else Icons.ThumbUp
             Rating.Down -> if (chosen) Icons.ThumbDownChosen else Icons.ThumbDown
@@ -186,31 +194,6 @@ private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wa
                 }
             },
         )
-    }
-}
-
-/** A ring and six sparks that fly out from a thumb rated up. */
-@Composable
-private fun Burst(color: Color) {
-    val ring = remember { Animatable(0f) }
-    val sparks = remember { Animatable(0f) }
-    val springs = MaterialTheme.motionScheme
-    LaunchedEffect(Unit) { ring.animateTo(1f, springs.slowEffectsSpec()) }
-    LaunchedEffect(Unit) { sparks.animateTo(1f, springs.slowSpatialSpec()) }
-    Canvas(Modifier.fillMaxSize()) {
-        val radius = size.minDimension / 2
-        drawCircle(
-            color.copy(alpha = 0.7f * (1 - ring.value)),
-            radius * (0.6f + 0.9f * ring.value),
-            style = Stroke(1.5.dp.toPx()),
-        )
-        val distance = (6 + 11 * sparks.value).dp.toPx()
-        val sparkRadius = 2.dp.toPx() * (1 - 0.7f * sparks.value)
-        for (i in 0 until SPARKS) {
-            val angle = i * 2 * PI / SPARKS
-            val offset = Offset(center.x + distance * sin(angle).toFloat(), center.y - distance * cos(angle).toFloat())
-            drawCircle(color.copy(alpha = 1 - sparks.value), sparkRadius, offset)
-        }
     }
 }
 
@@ -239,7 +222,7 @@ fun AnswerFeedback(
     // A rating undone because it could not be saved closes the box too.
     val shown = open && rating != null
     val field = remember { FocusRequester() }
-    // A thumb rated up plays its burst before the sheet covers it.
+    // A thumb rated up plays its pop before the sheet covers it.
     var asking by remember { mutableStateOf<Rating?>(null) }
     LaunchedEffect(asking) {
         if (asking == Rating.Up) delay(450)
@@ -309,7 +292,7 @@ fun AnswerFeedback(
         }
         if (compact) {
             if (shown) {
-                val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                val sheet = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
                 val scope = rememberCoroutineScope()
                 ModalBottomSheet({ open = false }, sheetState = sheet) {
                     Column(

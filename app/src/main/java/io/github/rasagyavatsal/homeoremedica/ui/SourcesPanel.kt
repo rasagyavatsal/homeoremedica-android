@@ -1,13 +1,11 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.toShape
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,7 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -107,7 +105,7 @@ fun SourcesPanel(
                     FilledTonalIconButton({ pages.getOrNull(page - 1)?.let(onSelect) }, shapes = IconButtonDefaults.shapes(), enabled = page > 0) {
                         Icon(Icons.ArrowLeft, contentDescription = "Previous source")
                     }
-                    Dots(pages.size, page, Modifier.weight(1f))
+                    PageCount(pages.size, page, Modifier.weight(1f))
                     FilledTonalIconButton({ pages.getOrNull(page + 1)?.let(onSelect) }, shapes = IconButtonDefaults.shapes(), enabled = page in 0 until pages.lastIndex) {
                         Icon(Icons.ArrowRight, contentDescription = "Next source")
                     }
@@ -146,12 +144,12 @@ fun SourceSheet(
     LaunchedEffect(pager) {
         snapshotFlow { pager.currentPage }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) }
     }
-    val sheet = rememberModalBottomSheetState()
+    val sheet = rememberBottomSheetState(SheetValue.Hidden)
     val scope = rememberCoroutineScope()
     val close = { scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } }
     ModalBottomSheet(onClose, sheetState = sheet, modifier = Modifier.semantics { paneTitle = "Source" }) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            if (pages.size > 1) Dots(pages.size, pager.currentPage, Modifier.align(Alignment.Center))
+            if (pages.size > 1) PageCount(pages.size, pager.currentPage, Modifier.align(Alignment.Center))
             IconButton({ close() }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Close, contentDescription = "Close source") }
         }
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { pages[it] }) { page ->
@@ -180,22 +178,16 @@ fun SourceSheet(
     }
 }
 
-/** Which of [count] pages shows, as a row of dots, the current one a wider pill. */
+/** Which of [count] pages shows, as text: Material has no page indicator. */
 @Composable
-private fun Dots(count: Int, current: Int, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(count) { index ->
-            val chosen = index == current
-            val width by animateDpAsState(if (chosen) 20.dp else 8.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dot")
-            val color by animateColorAsState(if (chosen) colors.primary else colors.outlineVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "dot colour")
-            Box(Modifier.size(width = width, height = 8.dp).background(color, CircleShape))
-        }
-    }
+private fun PageCount(count: Int, current: Int, modifier: Modifier = Modifier) {
+    Text(
+        "${current + 1} of $count",
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = modifier,
+    )
 }
 
 /** The passage's number, remedy or section, and book, then its rating and [trailing]. */
