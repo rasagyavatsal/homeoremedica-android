@@ -184,6 +184,8 @@ private fun AccountMenu(
             val scope = rememberCoroutineScope()
             val close = { scope.launch { sheet.hide() }.invokeOnCompletion { open = false } }
             ModalBottomSheet({ open = false }, sheetState = sheet, modifier = Modifier.semantics { paneTitle = "Account" }) {
+                // The theme picker below can change the theme while the sheet is open.
+                BarsFollowTheme()
                 val menu = MenuScope({ close() }, sheet = true)
                 ListItem(
                     headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -24,13 +25,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import io.github.rasagyavatsal.homeoremedica.ui.theme.DynamicColorAvailable
 import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
 import io.github.rasagyavatsal.homeoremedica.ui.theme.LocalThemeControl
@@ -119,4 +124,22 @@ private val ThemeChoice.icon: ImageVector @Composable get() = when (this) {
     ThemeChoice.System -> Icons.Monitor
     ThemeChoice.Light -> Icons.Sun
     ThemeChoice.Dark -> Icons.Moon
+}
+
+/**
+ * Keeps the status and navigation bar icons of the modal sheet or dialog this is composed in readable as the theme
+ * changes. A modal bottom sheet sets them only when it opens, and the theme can change from a picker inside it.
+ */
+@Composable
+fun BarsFollowTheme() {
+    val view = LocalView.current
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    SideEffect {
+        val window = generateSequence(view.parent) { it.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window
+            ?: return@SideEffect
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
 }
