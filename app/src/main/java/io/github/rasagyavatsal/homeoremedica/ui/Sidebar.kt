@@ -1,71 +1,45 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import io.github.rasagyavatsal.homeoremedica.chat.ChatSummary
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -73,21 +47,18 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
-// Ports the web app's chat list (src/web/Sidebar.tsx).
+// The saved chats, the content of the navigation drawer.
 
-/** The web app's `--layout-sidebar-width`. */
-val SidebarWidth = 272.dp
+/** A permanent drawer's width on wide screens. */
+val SidebarWidth = 300.dp
 
 /** Wide screens' list offers a search once it has this many chats; phones' offers it from the first. */
 private const val SEARCH_FROM = 6
 
-/** A phone's margin either side of the search, the chats and the bottom bar, so they line up. */
-private val Gutter = 16.dp
-
-/** How far a phone's chat titles, labels and search sit inside their pills. */
-private val RowInset = 18.dp
-
-/** Saved chats, the web app's sidebar: a new chat, a search, the chats by age, and [footer]. */
+/**
+ * Saved chats, the navigation drawer's content: the name, a new chat, a search, the chats by age as drawer
+ * items, and [footer]. Phones keep the new chat button at the bottom, by the thumb.
+ */
 @Composable
 fun Sidebar(
     /** Saved chats, newest first; null while they load. */
@@ -97,45 +68,29 @@ fun Sidebar(
     onOpen: (String) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
-    /** Closes the list where it is a drawer over the chat. */
-    onClose: (() -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
-    val colors = Theme.colors
     val compact = LocalCompact.current
     var query by rememberSaveable { mutableStateOf("") }
-    var confirming by rememberSaveable { mutableStateOf<String?>(null) }
     val search = query.trim()
     val filtered = chats.orEmpty().filter { it.title.contains(search, ignoreCase = true) }
 
-    Column(
-        modifier
-            .background(colors.surface)
-            // The drawer's shadow sets it off on phones.
-            .drawBehind { if (!compact) drawLine(colors.border, Offset(size.width, 0f), Offset(size.width, size.height), 1.dp.toPx()) }
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .semantics { contentDescription = "Chats" },
-    ) {
+    Column(modifier.semantics { contentDescription = "Chats" }) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 16.dp, end = if (onClose != null) 4.dp else 8.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 28.dp, end = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Brand()
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Phones choose the theme in the account sheet.
-                if (!compact) ThemeToggle()
-                if (onClose != null) IconButton(Icons.Close, "Close chats", onClose, size = 48.dp, iconSize = 22.dp, color = colors.text)
-            }
+            // Phones choose the theme in the account sheet.
+            if (!compact) ThemeToggle()
         }
 
-        // Phones keep the search at the top and the new chat button by the thumb, at the bottom.
         Column(
-            Modifier.padding(horizontal = if (compact) Gutter else 12.dp).padding(top = 8.dp, bottom = if (compact) 4.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!compact) Button("New chat", ButtonStyle.Outline, onNew, Modifier.fillMaxWidth(), icon = Icons.Plus, start = true)
+            if (!compact) NewChatButton(onNew)
             if (compact && !chats.isNullOrEmpty() || chats != null && chats.size >= SEARCH_FROM) SearchField(query) { query = it }
         }
 
@@ -146,51 +101,31 @@ fun Sidebar(
             else -> null
         }
         if (empty != null) {
-            BasicText(
+            Text(
                 empty,
-                style = TextStyle(color = colors.textSubtle, fontFamily = Fonts.sans, fontSize = if (compact) 14.sp else 13.sp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = if (compact) Gutter + RowInset else 20.dp, vertical = if (compact) 16.dp else 12.dp)
+                    .padding(horizontal = 28.dp, vertical = 16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
         } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = if (compact) Gutter else 8.dp, end = if (compact) Gutter else 8.dp, bottom = 16.dp)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
                 groupByAge(filtered).forEachIndexed { index, group ->
                     item(key = group.label) {
-                        BasicText(
-                            if (compact) group.label else group.label.uppercase(),
-                            style = TextStyle(
-                                color = colors.textSubtle,
-                                fontFamily = Fonts.sans,
-                                fontSize = if (compact) 13.sp else 12.sp,
-                                fontWeight = if (compact) FontWeight.Medium else FontWeight.SemiBold,
-                                letterSpacing = if (compact) 0.em else 0.06.em,
-                            ),
+                        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        Text(
+                            group.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
-                                .padding(
-                                    start = if (compact) RowInset else 12.dp,
-                                    end = 12.dp,
-                                    top = if (index > 0) 24.dp else if (compact) 16.dp else 8.dp,
-                                    bottom = if (compact) 6.dp else 4.dp,
-                                )
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
                                 .semantics { heading() },
                         )
                     }
                     items(group.chats, key = { it.id }) { chat ->
-                        if (compact) {
-                            ChatRow(chat, chat.id == activeId, onOpen = { onOpen(chat.id) }, onDelete = { onDelete(chat.id) })
-                        } else if (confirming == chat.id) {
-                            ConfirmDelete(
-                                onDelete = {
-                                    confirming = null
-                                    onDelete(chat.id)
-                                },
-                                onCancel = { confirming = null },
-                            )
-                        } else {
-                            ChatItem(chat, chat.id == activeId, onOpen = { onOpen(chat.id) }, onDelete = { confirming = chat.id })
-                        }
+                        ChatItem(chat, chat.id == activeId, onOpen = { onOpen(chat.id) }, onDelete = { onDelete(chat.id) })
                     }
                 }
             }
@@ -198,243 +133,87 @@ fun Sidebar(
 
         if (compact) {
             Row(
-                Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 8.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (footer != null) Box(Modifier.weight(1f)) { footer() }
-                Button(
-                    "New chat",
-                    ButtonStyle.Primary,
-                    onNew,
-                    if (footer == null) Modifier.fillMaxWidth() else Modifier,
-                    icon = Icons.NewChat,
-                    minHeight = 52.dp,
-                )
+                NewChatButton(onNew, if (footer == null) Modifier.fillMaxWidth() else Modifier)
             }
         } else if (footer != null) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .drawBehind { if (!compact) drawLine(colors.border, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-            ) {
-                footer()
-            }
+            HorizontalDivider()
+            Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) { footer() }
         }
     }
 }
 
+/** Starts a new chat: an extended floating action button, flat within the drawer. */
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
-    val colors = Theme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    val compact = LocalCompact.current
-    val shape = if (compact) Pill else RoundedCornerShape(10.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(if (compact) 48.dp else 36.dp)
-            .background(if (compact) colors.surfaceSelected else colors.surfaceRaised, shape)
-            .border(1.dp, if (compact) Color.Transparent else if (focused) colors.accent else colors.border, shape)
-            .padding(horizontal = if (compact) RowInset else 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Search, colors.textSubtle, if (compact) 20.dp else 16.dp)
-        BasicTextField(
-            value = query,
-            onValueChange = onChange,
-            singleLine = true,
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Search chats" },
-            textStyle = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = if (compact) 16.sp else 13.sp),
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            interactionSource = interactions,
-            decorationBox = { field ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        BasicText("Search chats", style = TextStyle(color = colors.textSubtle, fontFamily = Fonts.sans, fontSize = if (compact) 16.sp else 13.sp))
-                    }
-                    field()
-                }
-            },
-        )
-    }
+private fun NewChatButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ExtendedFloatingActionButton(
+        text = { Text("New chat") },
+        icon = { Icon(Icons.NewChat, contentDescription = null) },
+        onClick = onClick,
+        modifier = modifier,
+        elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
+    )
 }
 
+/** Filters the chats by title: the input field of a Material search bar. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
-    val colors = Theme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
-    Row(
-        Modifier
+private fun SearchField(query: String, onChange: (String) -> Unit) {
+    SearchBarDefaults.InputField(
+        query = query,
+        onQueryChange = onChange,
+        onSearch = {},
+        expanded = false,
+        onExpandedChange = {},
+        placeholder = { Text("Search chats") },
+        leadingIcon = { Icon(Icons.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) ({ IconButton({ onChange("") }) { Icon(Icons.Close, contentDescription = "Clear search") } }) else null,
+        colors = SearchBarDefaults.inputFieldColors(),
+        modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                when {
-                    active -> colors.surfaceSelected
-                    pressed -> colors.surfaceHover
-                    else -> Color.Transparent
-                },
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(
-            chat.title,
-            style = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 13.sp, lineHeight = 18.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .pressable(label = "Open chat", interactionSource = interactions, onClick = onOpen)
-                .semantics { selected = active }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-        )
-        IconButton(
-            Icons.Trash,
-            "Delete “${chat.title}”",
-            onDelete,
-            Modifier.padding(end = 4.dp),
-            size = 28.dp,
-            iconSize = 16.dp,
-            pressedColor = colors.danger,
-        )
-    }
+            .heightIn(min = 48.dp)
+            .semantics { contentDescription = "Search chats" }
+            // The search bar's filled, fully rounded container.
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, SearchBarDefaults.inputFieldShape),
+    )
 }
 
 /**
- * A chat on phones: tapping opens it, and a long press opens a small menu under it that offers to delete
- * it, which the notice that follows can undo. Swiping is left to the drawer, which a swipe closes.
+ * A chat as a drawer item: tapping opens it, and its menu offers to delete it, which the snackbar that follows
+ * can undo. Phones show when it was last used.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatRow(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
-    val colors = Theme.colors
-    val haptics = LocalHapticFeedback.current
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
-    var actions by rememberSaveable { mutableStateOf(false) }
-    // The menu opens from this box, which is the row's size.
-    Box {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(Pill)
-                .background(
-                    when {
-                        active -> colors.surfaceSelected
-                        pressed || actions -> colors.surfaceHover
-                        else -> Color.Transparent
-                    },
-                )
-                .combinedClickable(
-                    interactionSource = interactions,
-                    indication = null,
-                    onClickLabel = "Open chat",
-                    onLongClickLabel = "Show actions",
-                    onLongClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        actions = true
-                    },
-                    onClick = onOpen,
-                )
-                .semantics {
-                    selected = active
-                    customActions = listOf(CustomAccessibilityAction("Delete") { onDelete(); true })
-                }
-                .heightIn(min = 52.dp)
-                .padding(horizontal = RowInset),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                chat.title,
-                style = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 16.sp, lineHeight = 22.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            BasicText(chatTime(chat.updatedAt), style = TextStyle(color = colors.textSubtle, fontFamily = Fonts.sans, fontSize = 13.sp))
-        }
-        if (actions) {
-            val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
-            Popup(
-                popupPositionProvider = remember(gap) { BelowAnchor(gap) },
-                onDismissRequest = { actions = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                val shape = RoundedCornerShape(12.dp)
-                val itemInteractions = remember { MutableInteractionSource() }
-                val itemPressed by itemInteractions.pressed()
-                Column(
-                    Modifier
-                        .width(220.dp)
-                        .rise(Unit, 120)
-                        .shadowMedium(shape, colors.shadow)
-                        .background(colors.surfaceRaised, shape)
-                        .border(1.dp, colors.border, shape)
-                        .padding(4.dp)
-                        .semantics { contentDescription = "Chat actions" },
-                ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (itemPressed) colors.dangerSoft else Color.Transparent)
-                            .pressable(role = Role.Button, label = "Delete chat", interactionSource = itemInteractions) {
-                                actions = false
+private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
+    var menu by rememberSaveable { mutableStateOf(false) }
+    NavigationDrawerItem(
+        label = { Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        selected = active,
+        onClick = onOpen,
+        badge = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (LocalCompact.current) Text(chatTime(chat.updatedAt), style = MaterialTheme.typography.labelMedium)
+                Box {
+                    IconButton({ menu = true }) { Icon(Icons.MoreVert, contentDescription = "Actions for “${chat.title}”") }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Delete chat") },
+                            leadingIcon = { Icon(Icons.Trash, contentDescription = null) },
+                            colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error, leadingIconColor = MaterialTheme.colorScheme.error),
+                            onClick = {
+                                menu = false
                                 onDelete()
-                            }
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Trash, colors.danger, 18.dp)
-                        BasicText("Delete chat", style = TextStyle(color = colors.danger, fontFamily = Fonts.sans, fontSize = 15.sp))
+                            },
+                        )
                     }
                 }
             }
-        }
-    }
-}
-
-/** Opens a chat's menu just under it, lined up with its start, or just above it when there is no room below. */
-private class BelowAnchor(private val gap: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val below = anchorBounds.bottom + gap
-        val y = if (below + popupContentSize.height <= windowSize.height) below else maxOf(0, anchorBounds.top - popupContentSize.height - gap)
-        val x = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left else anchorBounds.right - popupContentSize.width
-        return IntOffset(x.coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width)), y)
-    }
-}
-
-/** Takes a chat row's place, at the same height, until the reader confirms or cancels. */
-@Composable
-private fun ConfirmDelete(onDelete: () -> Unit, onCancel: () -> Unit) {
-    val colors = Theme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 36.dp)
-            .background(colors.dangerSoft, RoundedCornerShape(10.dp))
-            .padding(start = 12.dp, end = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(
-            "Delete this chat?",
-            style = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 13.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Button("Delete", ButtonStyle.Danger, onDelete, small = true, minHeight = 24.dp)
-        Button("Cancel", ButtonStyle.Quiet, onCancel, small = true, minHeight = 24.dp)
-    }
+        },
+        modifier = Modifier.semantics { onClick(label = "Open chat", action = null) },
+    )
 }
 
 /** When a chat was last used, as short as its age allows: the time today, the weekday this week, else the date. */

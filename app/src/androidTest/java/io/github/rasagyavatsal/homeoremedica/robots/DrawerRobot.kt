@@ -3,7 +3,6 @@ package io.github.rasagyavatsal.homeoremedica.robots
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -46,19 +45,11 @@ class DrawerRobot(rule: ComposeTestRule) : Robot(rule) {
     /** Open the chat titled [title], which closes the drawer. */
     fun openChat(title: String) = tap(chat(title))
 
-    /**
-     * Delete the chat titled [title]: from its long-press menu on phones, and with its delete button and
-     * the confirmation that follows on wide screens.
-     */
+    /** Delete the chat titled [title] from its menu, which the snackbar that follows can undo. */
     fun delete(title: String) {
         waitFor(chat(title))
-        if (exists(hasContentDescription("Delete “$title”"))) {
-            tap(hasContentDescription("Delete “$title”"))
-            tap(button("Delete"))
-        } else {
-            rule.onNode(chat(title)).performTouchInput { longClick() }
-            tap(button("Delete chat"))
-        }
+        tap(hasContentDescription("Actions for “$title”"))
+        tap(button("Delete chat"))
         waitForNo(chat(title))
     }
 

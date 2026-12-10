@@ -255,7 +255,6 @@ fun ChatScreen(
                 },
                 onDelete = onDeleteChat,
                 modifier = modifier,
-                onClose = closeSidebar.takeIf { drawer },
                 footer = footer,
             )
         }

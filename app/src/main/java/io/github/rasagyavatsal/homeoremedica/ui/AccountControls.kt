@@ -1,30 +1,35 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,36 +39,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
-import kotlinx.coroutines.launch
+import androidx.compose.ui.window.DialogProperties
 import io.github.rasagyavatsal.homeoremedica.BuildConfig
 import io.github.rasagyavatsal.homeoremedica.account.Account
 import io.github.rasagyavatsal.homeoremedica.api.ApiException
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
+import io.github.rasagyavatsal.homeoremedica.ui.theme.DynamicColorAvailable
+import kotlinx.coroutines.launch
 
 /**
- * The sidebar's profile: a guest, or the signed-in [account], with a menu of the legal pages, what can be
- * done, and the app's version. [onSignIn] is null when this build has no accounts.
+ * The drawer's profile: a guest, or the signed-in [account], which opens the legal pages, what can be done, and
+ * the app's version. [onSignIn] is null when this build has no accounts.
  */
 @Composable
 fun AccountControls(
@@ -74,11 +67,16 @@ fun AccountControls(
     /** Asks first, in [DeleteAccountDialog]. */
     onDeleteAccount: () -> Unit,
 ) {
-    val colors = Theme.colors
+    val colors = MaterialTheme.colorScheme
     if (account == null) {
-        AccountMenu("Guest", avatar = { Icon(Icons.User, colors.textMuted, 16.dp) }, avatarColor = colors.surfaceSelected) {
+        AccountMenu(
+            "Guest",
+            avatar = { Icon(Icons.User, contentDescription = null, Modifier.size(20.dp)) },
+            avatarColor = colors.secondaryContainer,
+            avatarContent = colors.onSecondaryContainer,
+        ) {
             if (onSignIn != null) {
-                MenuSeparator()
+                MenuDivider()
                 MenuItem(Icons.SignIn, "Sign in to sync chats", onClick = onSignIn)
             }
         }
@@ -87,15 +85,11 @@ fun AccountControls(
     val label = account.email ?: account.name ?: "Signed in"
     AccountMenu(
         label,
-        avatar = {
-            BasicText(
-                label.take(1).uppercase(),
-                style = TextStyle(color = colors.accentText, fontFamily = Fonts.sans, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-            )
-        },
-        avatarColor = colors.accentSoft,
+        avatar = { Text(label.take(1).uppercase(), style = MaterialTheme.typography.titleSmall) },
+        avatarColor = colors.primaryContainer,
+        avatarContent = colors.onPrimaryContainer,
     ) {
-        MenuSeparator()
+        MenuDivider()
         if (!account.verified) MenuItem(Icons.Mail, "Resend verification email", onClick = onResendVerification)
         MenuItem(Icons.SignOut, "Sign out", onClick = onSignOut)
         MenuItem(Icons.Trash, "Delete account…", danger = true, onClick = onDeleteAccount)
@@ -143,174 +137,135 @@ fun DeleteAccountDialog(onDelete: suspend () -> Unit, onClose: () -> Unit) {
     )
 }
 
-/** What an account menu lists; choosing any item closes the menu first. In a [sheet], items are rows to tap. */
+/** What an account menu lists; choosing any item closes the menu first. In a [sheet], items are list items. */
 private class MenuScope(val close: () -> Unit, val sheet: Boolean = false)
 
 /**
- * The profile, which opens the legal pages followed by [items] and the version: in a sheet on phones, with
- * the theme too, and in a menu above it on wide screens, as the web app's.
+ * The profile, which opens the legal pages followed by [items] and the version: in a modal bottom sheet on
+ * phones, with the theme too, and in a dropdown menu on wide screens.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AccountMenu(
     label: String,
     avatar: @Composable () -> Unit,
     avatarColor: Color,
+    avatarContent: Color,
     items: @Composable MenuScope.() -> Unit,
 ) {
-    val colors = Theme.colors
     val compact = LocalCompact.current
     val openLegal = LocalOpenLegal.current
     var open by remember { mutableStateOf(false) }
-    var width by remember { mutableIntStateOf(0) }
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
 
     Box {
         Row(
             Modifier
                 .fillMaxWidth()
-                .onSizeChanged { width = it.width }
-                // A filled pill on phones, beside the new chat button.
-                .clip(if (compact) Pill else RoundedCornerShape(10.dp))
-                .background(
-                    when {
-                        compact -> if (pressed || open) colors.borderStrong else colors.surfaceSelected
-                        pressed || open -> colors.surfaceHover
-                        else -> Color.Transparent
-                    },
-                )
-                .pressable(label = "Account", interactionSource = interactions) { open = !open }
+                .clip(CircleShape)
+                .background(if (compact) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+                .clickable(onClickLabel = "Account", role = Role.Button) { open = !open }
                 .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
-                .heightIn(min = if (compact) 52.dp else 0.dp)
-                .padding(start = if (compact) 8.dp else 4.dp, end = if (compact) 16.dp else 4.dp, top = 4.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 8.dp),
+                .heightIn(min = 56.dp)
+                .padding(start = 8.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // On a phone's filled pill, an avatar of the pill's own colour lightens to stand out.
-            Avatar(avatar, if (compact && avatarColor == colors.surfaceSelected) colors.surface else avatarColor, if (compact) 36.dp else 28.dp)
-            BasicText(
+            Avatar(avatar, avatarColor, avatarContent, 40.dp)
+            Text(
                 label,
-                style = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = if (compact) 15.sp else 13.sp),
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
         }
         if (open && compact) {
-            BottomSheet("Account", { open = false }) {
-                val scope = MenuScope(::dismiss, sheet = true)
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Avatar(avatar, avatarColor, 40.dp)
-                    BasicText(
-                        label,
-                        style = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 17.sp, fontWeight = FontWeight.Medium),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                scope.items()
-                scope.MenuSeparator()
+            val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            val scope = rememberCoroutineScope()
+            val close = { scope.launch { sheet.hide() }.invokeOnCompletion { open = false } }
+            ModalBottomSheet({ open = false }, sheetState = sheet, modifier = Modifier.semantics { paneTitle = "Account" }) {
+                val menu = MenuScope({ close() }, sheet = true)
+                ListItem(
+                    headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingContent = { Avatar(avatar, avatarColor, avatarContent, 40.dp) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+                menu.items()
+                menu.MenuDivider()
                 ThemePicker(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-                scope.MenuSeparator()
+                DynamicColorSwitch(Modifier.padding(horizontal = 8.dp))
+                menu.MenuDivider()
                 for (page in listOf(LegalPageName.Terms, LegalPageName.Privacy)) {
-                    scope.MenuItem(if (page == LegalPageName.Terms) Icons.Document else Icons.Shield, page.title) { openLegal(page) }
+                    menu.MenuItem(if (page == LegalPageName.Terms) Icons.Document else Icons.Shield, page.title) { openLegal(page) }
                 }
-                Version(Modifier.padding(top = 8.dp, bottom = 12.dp))
+                Version(Modifier.padding(top = 8.dp, bottom = 16.dp))
             }
-        } else if (open) {
-            val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
-            Popup(
-                popupPositionProvider = remember(gap) { AboveAnchor(gap) },
-                onDismissRequest = { open = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                val shape = RoundedCornerShape(10.dp)
-                val scope = MenuScope({ open = false })
-                Column(
-                    Modifier
-                        .width(with(LocalDensity.current) { width.toDp() })
-                        .rise(Unit, 120)
-                        .shadowMedium(shape, colors.shadow)
-                        .background(colors.surfaceRaised, shape)
-                        .border(1.dp, colors.border, shape)
-                        .padding(4.dp)
-                        .semantics { contentDescription = "Account" },
-                ) {
-                    for (page in listOf(LegalPageName.Terms, LegalPageName.Privacy)) {
-                        scope.MenuItem(if (page == LegalPageName.Terms) Icons.Document else Icons.Shield, page.title) { openLegal(page) }
-                    }
-                    scope.items()
-                    Version(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp))
+        } else {
+            DropdownMenu(open, { open = false }, Modifier.semantics { paneTitle = "Account" }) {
+                val menu = MenuScope({ open = false })
+                for (page in listOf(LegalPageName.Terms, LegalPageName.Privacy)) {
+                    menu.MenuItem(if (page == LegalPageName.Terms) Icons.Document else Icons.Shield, page.title) { openLegal(page) }
                 }
+                menu.items()
+                if (DynamicColorAvailable) {
+                    menu.MenuDivider()
+                    DynamicColorMenuItem()
+                }
+                Version(Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
     }
 }
 
 @Composable
-private fun Avatar(content: @Composable () -> Unit, color: Color, size: Dp) {
-    Box(Modifier.size(size).clip(Pill).background(color), contentAlignment = Alignment.Center) { content() }
+private fun Avatar(content: @Composable () -> Unit, color: Color, contentColor: Color, size: Dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+    }
 }
 
 @Composable
 private fun Version(modifier: Modifier) {
-    BasicText(
+    Text(
         "v${BuildConfig.VERSION_NAME}",
-        style = TextStyle(color = Theme.colors.textSubtle, fontFamily = Fonts.sans, fontSize = 12.sp, textAlign = TextAlign.Center),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
         modifier = modifier.fillMaxWidth(),
     )
 }
 
 @Composable
-private fun MenuScope.MenuSeparator() {
-    Box(
-        Modifier
-            .padding(vertical = if (sheet) 8.dp else 4.dp)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(Theme.colors.border),
-    )
+private fun MenuScope.MenuDivider() {
+    HorizontalDivider(Modifier.padding(vertical = if (sheet) 8.dp else 4.dp))
 }
 
+/** One choice: a list item in the sheet, a menu item in the menu. */
 @Composable
 private fun MenuScope.MenuItem(icon: ImageVector, text: String, danger: Boolean = false, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val choose = {
+        close()
+        onClick()
+    }
     if (sheet) {
-        SheetItem(icon, text, danger) {
-            close()
-            onClick()
-        }
+        ListItem(
+            headlineContent = { Text(text) },
+            leadingContent = { Icon(icon, contentDescription = null) },
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                headlineColor = if (danger) colors.error else colors.onSurface,
+                leadingIconColor = if (danger) colors.error else colors.onSurfaceVariant,
+            ),
+            modifier = Modifier.clickable(role = Role.Button, onClick = choose).padding(horizontal = 8.dp),
+        )
         return
     }
-    val colors = Theme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
-    val color = if (danger) colors.danger else colors.text
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 36.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (!pressed) Color.Transparent else if (danger) colors.dangerSoft else colors.surfaceRaisedHover)
-            .pressable(role = Role.Button, label = text, interactionSource = interactions) {
-                close()
-                onClick()
-            }
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, if (danger) colors.danger else colors.textMuted, 16.dp)
-        BasicText(text, style = TextStyle(color = color, fontFamily = Fonts.sans, fontSize = 13.sp))
-    }
-}
-
-/** Opens a menu upwards from its anchor, lined up with its start, as the web app's menu opens from the sidebar footer. */
-private class AboveAnchor(private val gap: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-        IntOffset(anchorBounds.left, maxOf(0, anchorBounds.top - popupContentSize.height - gap))
+    DropdownMenuItem(
+        text = { Text(text) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        colors = if (danger) MenuDefaults.itemColors(textColor = colors.error, leadingIconColor = colors.error) else MenuDefaults.itemColors(),
+        onClick = choose,
+    )
 }
