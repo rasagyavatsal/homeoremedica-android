@@ -40,12 +40,11 @@ import io.github.rasagyavatsal.homeoremedica.ui.LegalPageName
 import io.github.rasagyavatsal.homeoremedica.ui.LocalOpenLegal
 import io.github.rasagyavatsal.homeoremedica.ui.PractitionerNotice
 import io.github.rasagyavatsal.homeoremedica.ui.UpdateRequired
-import io.github.rasagyavatsal.homeoremedica.ui.theme.DarkPalette
 import io.github.rasagyavatsal.homeoremedica.ui.theme.HomeoRemedicaTheme
-import io.github.rasagyavatsal.homeoremedica.ui.theme.LightPalette
 import io.github.rasagyavatsal.homeoremedica.ui.theme.LocalThemeControl
 import io.github.rasagyavatsal.homeoremedica.ui.theme.ThemeChoice
 import io.github.rasagyavatsal.homeoremedica.ui.theme.ThemeControl
+import io.github.rasagyavatsal.homeoremedica.ui.theme.windowBackground
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -88,6 +87,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             var theme by remember { mutableStateOf(preferences.theme) }
+            var dynamic by remember { mutableStateOf(preferences.dynamicColor) }
             val dark = when (theme) {
                 ThemeChoice.System -> isSystemInDarkTheme()
                 ThemeChoice.Light -> false
@@ -97,13 +97,21 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(dark) {
                 val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-                window.setBackgroundDrawable(ColorDrawable((if (dark) DarkPalette else LightPalette).canvas.toArgb()))
+                window.setBackgroundDrawable(ColorDrawable(windowBackground(dark).toArgb()))
             }
-            val control = remember(theme) {
-                ThemeControl(theme) { choice ->
-                    theme = choice
-                    preferences.theme = choice
-                }
+            val control = remember(theme, dynamic) {
+                ThemeControl(
+                    theme,
+                    dynamic,
+                    setDynamic = { on ->
+                        dynamic = on
+                        preferences.dynamicColor = on
+                    },
+                    choose = { choice ->
+                        theme = choice
+                        preferences.theme = choice
+                    },
+                )
             }
             // A legal page shows over the chat, which keeps answering underneath.
             var legal by rememberSaveable { mutableStateOf<LegalPageName?>(null) }
@@ -128,7 +136,7 @@ class MainActivity : ComponentActivity() {
                 onPauseOrDispose {}
             }
             CompositionLocalProvider(LocalThemeControl provides control, LocalOpenLegal provides { legal = it }, LocalLaunching provides covered) {
-                HomeoRemedicaTheme(dark) {
+                HomeoRemedicaTheme(dark, dynamic) {
                     AppFrame {
                         ChatScreen(viewModel) {
                             AccountControls(
