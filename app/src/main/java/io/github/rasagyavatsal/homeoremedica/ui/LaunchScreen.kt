@@ -15,11 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.sp
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
 import kotlinx.coroutines.delay
 
 private const val HOLD_MILLIS = 250
-private const val FADE_MILLIS = 350
 
 /** Whether the launch screen still covers the app, so entrances underneath wait to be seen. */
 val LocalLaunching = compositionLocalOf { false }
@@ -30,13 +28,14 @@ val LocalLaunching = compositionLocalOf { false }
  */
 @Composable
 fun LaunchScreen(onReveal: () -> Unit, onDone: () -> Unit) {
+    val motion = MaterialTheme.motionScheme
     val pen = remember { Animatable(0f) }
     val shown = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
         pen.animateTo(1f, tween(PEN_MILLIS, easing = PenEasing))
         delay(HOLD_MILLIS.toLong())
         onReveal()
-        shown.animateTo(0f, tween(FADE_MILLIS, easing = Ease))
+        shown.animateTo(0f, motion.slowEffectsSpec())
         onDone()
     }
     Box(

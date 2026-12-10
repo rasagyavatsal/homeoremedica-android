@@ -5,10 +5,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -63,12 +61,11 @@ import io.github.rasagyavatsal.homeoremedica.api.FeedbackReason
 import io.github.rasagyavatsal.homeoremedica.api.MAX_FEEDBACK_COMMENT_CHARS
 import io.github.rasagyavatsal.homeoremedica.api.Rating
 import io.github.rasagyavatsal.homeoremedica.chat.Unrated
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +86,6 @@ import kotlin.math.sin
 // Ratings for answers and passages, and the feedback that follows them.
 
 private const val SPARKS = 6
-private val Overshoot = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 
 /**
  * Thumbs up and down. Pressing the chosen thumb again takes the rating back, unless [clears] is false;
@@ -124,13 +120,16 @@ fun RatingButtons(
 @Composable
 private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wave: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val springs = MaterialTheme.motionScheme
     val chosen = rating == choice
     // Once rated, the other thumb steps back.
-    val alpha by animateFloatAsState(if (rating != null && !chosen) 0.45f else 1f, tween(200, easing = Ease), label = "thumb")
+    val alpha by animateFloatAsState(if (rating != null && !chosen) 0.45f else 1f, springs.defaultEffectsSpec(), label = "thumb")
+    // Out on the fast spring and back on the default one, which overshoots a little on its way home.
     val motion = remember { Animatable(0f) }
     LaunchedEffect(chosen) {
-        if (chosen) motion.animateTo(1f, tween(if (choice == Rating.Up) 440 else 380, easing = if (choice == Rating.Up) Overshoot else Ease))
-        motion.snapTo(0f)
+        if (!chosen) return@LaunchedEffect
+        motion.animateTo(1f, springs.fastSpatialSpec())
+        motion.animateTo(0f, springs.defaultSpatialSpec())
     }
     val waving = remember { Animatable(0f) }
     LaunchedEffect(wave) {
@@ -151,12 +150,15 @@ private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wa
         )
     }
     val compact = LocalCompact.current
+    // The chosen thumb fills a container whose round shape morphs to a square.
     IconToggleButton(
         checked = chosen,
         onCheckedChange = { onClick() },
+        shapes = IconButtonDefaults.toggleableShapes(),
         colors = IconButtonDefaults.iconToggleButtonColors(
             contentColor = colors.onSurfaceVariant,
-            checkedContentColor = if (choice == Rating.Up) colors.primary else colors.onSurface,
+            checkedContainerColor = if (choice == Rating.Up) colors.primaryContainer else colors.secondaryContainer,
+            checkedContentColor = if (choice == Rating.Up) colors.onPrimaryContainer else colors.onSecondaryContainer,
         ),
         modifier = Modifier.graphicsLayer { this.alpha = alpha },
     ) {
@@ -169,8 +171,8 @@ private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wa
             icon,
             contentDescription = label,
             modifier = Modifier.size(if (compact) 24.dp else 20.dp).graphicsLayer {
-                // A pop for a thumb up and a dip for a thumb down, which peak a third of the way through.
-                val peak = (if (motion.value < 0.35f) motion.value / 0.35f else (1 - motion.value) / 0.65f).coerceIn(0f, 1f)
+                // A pop for a thumb up and a dip for a thumb down.
+                val peak = motion.value
                 if (choice == Rating.Up) {
                     scaleX = 1 + 0.32f * peak
                     scaleY = scaleX
@@ -192,8 +194,9 @@ private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wa
 private fun Burst(color: Color) {
     val ring = remember { Animatable(0f) }
     val sparks = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { ring.animateTo(1f, tween(520, easing = Ease)) }
-    LaunchedEffect(Unit) { sparks.animateTo(1f, tween(560, easing = Ease)) }
+    val springs = MaterialTheme.motionScheme
+    LaunchedEffect(Unit) { ring.animateTo(1f, springs.slowEffectsSpec()) }
+    LaunchedEffect(Unit) { sparks.animateTo(1f, springs.slowSpatialSpec()) }
     Canvas(Modifier.fillMaxSize()) {
         val radius = size.minDimension / 2
         drawCircle(
@@ -280,7 +283,7 @@ fun AnswerFeedback(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FeedbackReason.entries.forEachIndexed { index, reason ->
-                ReasonChip(reason.label, reason in reasons, Modifier.rise(reason, 200, 50 * index)) {
+                ReasonChip(reason.label, reason in reasons, Modifier.rise(reason, 40 * index)) {
                     onNote(if (reason in reasons) reasons - reason else reasons + reason, null) {}
                 }
             }
@@ -296,7 +299,7 @@ fun AnswerFeedback(
                 "Rate this answer",
                 "Helpful",
                 "Not helpful",
-                Modifier.rise("rating", 320, 480),
+                Modifier.rise("rating", 400),
                 clears = shown || compact,
                 wave = newest,
             )
@@ -315,7 +318,7 @@ fun AnswerFeedback(
                     ) {
                         Text(
                             if (rating == Rating.Down) "What went wrong?" else "What helped?",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineSmallEmphasized,
                             modifier = Modifier.semantics { heading() },
                         )
                         if (rating == Rating.Down) reasonChips()
@@ -337,8 +340,8 @@ fun AnswerFeedback(
         }
         AnimatedVisibility(
             shown,
-            enter = expandVertically(tween(320, easing = Ease)) + fadeIn(tween(200, easing = Ease)),
-            exit = shrinkVertically(tween(320, easing = Ease)) + fadeOut(tween(200, easing = Ease)),
+            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
             Column(Modifier.widthIn(max = 680.dp)) {
                 if (rating == Rating.Down) Box(Modifier.padding(top = 8.dp)) { reasonChips() }
@@ -399,8 +402,11 @@ private fun CommentBox(
         value = value,
         onValueChange = onValueChange,
         placeholder = { Text(placeholder) },
+        shape = MaterialTheme.shapes.extraLarge,
         trailingIcon = {
-            IconButton(onSend, enabled = canSend) { Icon(Icons.ArrowUp, contentDescription = "Send comment") }
+            FilledIconButton(onSend, shapes = IconButtonDefaults.shapes(), enabled = canSend, modifier = Modifier.padding(end = 4.dp)) {
+                Icon(Icons.ArrowUp, contentDescription = "Send comment")
+            }
         },
         maxLines = 5,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),

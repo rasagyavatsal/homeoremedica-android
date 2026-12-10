@@ -1,5 +1,9 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.Button
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +89,7 @@ fun AccountControls(
     val label = account.email ?: account.name ?: "Signed in"
     AccountMenu(
         label,
-        avatar = { Text(label.take(1).uppercase(), style = MaterialTheme.typography.titleSmall) },
+        avatar = { Text(label.take(1).uppercase(), style = MaterialTheme.typography.titleMediumEmphasized) },
         avatarColor = colors.primaryContainer,
         avatarContent = colors.onPrimaryContainer,
     ) {
@@ -113,7 +117,8 @@ fun DeleteAccountDialog(onDelete: suspend () -> Unit, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(
+            // The destructive action, filled in the error colour so it cannot be mistaken.
+            Button(
                 {
                     working = true
                     error = null
@@ -126,13 +131,14 @@ fun DeleteAccountDialog(onDelete: suspend () -> Unit, onClose: () -> Unit) {
                         }
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
                 enabled = !working,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
             ) {
                 Text(if (working) "Deleting…" else "Delete account")
             }
         },
-        dismissButton = { TextButton(onClose, enabled = !working) { Text("Cancel") } },
+        dismissButton = { TextButton(onClose, shapes = ButtonDefaults.shapes(), enabled = !working) { Text("Cancel") } },
         properties = DialogProperties(dismissOnBackPress = !working, dismissOnClickOutside = !working),
     )
 }
@@ -220,9 +226,11 @@ private fun AccountMenu(
     }
 }
 
+/** The profile's picture: its initial or a person, in a six-sided cookie from Material's shape library. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Avatar(content: @Composable () -> Unit, color: Color, contentColor: Color, size: Dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(MaterialShapes.Cookie6Sided.toShape()).background(color), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
     }
 }

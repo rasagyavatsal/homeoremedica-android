@@ -1,8 +1,12 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -51,7 +54,6 @@ import io.github.rasagyavatsal.homeoremedica.answer.label
 import io.github.rasagyavatsal.homeoremedica.answer.parsePassage
 import io.github.rasagyavatsal.homeoremedica.api.Citation
 import io.github.rasagyavatsal.homeoremedica.api.Rating
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -79,10 +81,11 @@ fun SourcesPanel(
     onRate: ((Rating?) -> Unit)? = null,
 ) {
     val page = pages.indexOf(number)
-    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxHeight().statusBarsPadding()) {
-            SourceHeader(source, number, rating, onRate, Modifier.rise(source.id, 200).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)) {
-                IconButton(onClose) { Icon(Icons.Close, contentDescription = "Close source") }
+    // A card of its own beside the chat, in the brightest container, so the passage stands apart.
+    Surface(modifier, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxHeight()) {
+            SourceHeader(source, number, rating, onRate, Modifier.rise(source.id).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)) {
+                IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close source") }
             }
             HorizontalDivider()
             Passage(
@@ -91,7 +94,7 @@ fun SourcesPanel(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .then(if (pages.size > 1) Modifier else Modifier.navigationBarsPadding())
-                    .rise(source.id, 200)
+                    .rise(source.id)
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
             )
             // A row of its own under the passage, so the header keeps its width for the source's name and book.
@@ -101,11 +104,11 @@ fun SourcesPanel(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton({ pages.getOrNull(page - 1)?.let(onSelect) }, enabled = page > 0) {
+                    FilledTonalIconButton({ pages.getOrNull(page - 1)?.let(onSelect) }, shapes = IconButtonDefaults.shapes(), enabled = page > 0) {
                         Icon(Icons.ArrowLeft, contentDescription = "Previous source")
                     }
                     Dots(pages.size, page, Modifier.weight(1f))
-                    IconButton({ pages.getOrNull(page + 1)?.let(onSelect) }, enabled = page in 0 until pages.lastIndex) {
+                    FilledTonalIconButton({ pages.getOrNull(page + 1)?.let(onSelect) }, shapes = IconButtonDefaults.shapes(), enabled = page in 0 until pages.lastIndex) {
                         Icon(Icons.ArrowRight, contentDescription = "Next source")
                     }
                 }
@@ -149,7 +152,7 @@ fun SourceSheet(
     ModalBottomSheet(onClose, sheetState = sheet, modifier = Modifier.semantics { paneTitle = "Source" }) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             if (pages.size > 1) Dots(pages.size, pager.currentPage, Modifier.align(Alignment.Center))
-            IconButton({ close() }, Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Close, contentDescription = "Close source") }
+            IconButton({ close() }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Close, contentDescription = "Close source") }
         }
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { pages[it] }) { page ->
             val shown = pages[page]
@@ -188,14 +191,15 @@ private fun Dots(count: Int, current: Int, modifier: Modifier = Modifier) {
     ) {
         repeat(count) { index ->
             val chosen = index == current
-            val width by animateDpAsState(if (chosen) 16.dp else 6.dp, tween(200, easing = Ease), label = "dot")
-            val color by animateColorAsState(if (chosen) colors.primary else colors.outlineVariant, tween(200, easing = Ease), label = "dot colour")
-            Box(Modifier.size(width = width, height = 6.dp).background(color, CircleShape))
+            val width by animateDpAsState(if (chosen) 20.dp else 8.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dot")
+            val color by animateColorAsState(if (chosen) colors.primary else colors.outlineVariant, MaterialTheme.motionScheme.fastEffectsSpec(), label = "dot colour")
+            Box(Modifier.size(width = width, height = 8.dp).background(color, CircleShape))
         }
     }
 }
 
 /** The passage's number, remedy or section, and book, then its rating and [trailing]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SourceHeader(
     source: Citation,
@@ -213,16 +217,17 @@ private fun SourceHeader(
             if (onRate != null) RatingButtons(rating, onRate, "Rate this passage", "Relevant", "Not relevant", modifier)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // The passage's number in a four-sided cookie from Material's shape library.
             Surface(
-                Modifier.padding(top = 8.dp).size(28.dp),
-                shape = MaterialTheme.shapes.small,
+                Modifier.padding(top = 4.dp).size(36.dp),
+                shape = MaterialShapes.Cookie4Sided.toShape(),
                 color = colors.primary,
                 contentColor = colors.onPrimary,
             ) {
-                Box(contentAlignment = Alignment.Center) { Text(number.toString(), style = MaterialTheme.typography.labelLarge) }
+                Box(contentAlignment = Alignment.Center) { Text(number.toString(), style = MaterialTheme.typography.titleMediumEmphasized) }
             }
             Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(source.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(source.label, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.semantics { heading() })
                 Text(
                     if (source.remedyName != null && source.sectionTitle.isNotEmpty()) "${source.bookTitle} · ${source.sectionTitle}" else source.bookTitle,
                     style = MaterialTheme.typography.bodySmall,

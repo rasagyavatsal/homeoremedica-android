@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,19 +33,17 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerDefaults
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,8 +53,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -80,7 +77,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -88,6 +84,11 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -198,13 +199,14 @@ fun ChatScreen(
     } else {
         null
     }
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val compact = LocalCompact.current
+    // Phones open the modal rail over the chat; wide screens keep it expanded beside it.
+    val rail = if (compact) rememberWideNavigationRailState() else rememberExpandedRail()
     val scope = rememberCoroutineScope()
-    val closeDrawer = { scope.launch { drawerState.close() } }
+    val closeRail = { if (compact) scope.launch { rail.collapse() } }
     var composerHeight by remember { mutableIntStateOf(0) }
     val composerSpace = with(LocalDensity.current) { composerHeight.toDp() }
     val snackbars = remember { SnackbarHostState() }
-    val compact = LocalCompact.current
 
     // A notice shows as a snackbar, with Undo after a chat is deleted; a new one replaces it.
     LaunchedEffect(state.notice, state.deletions, state.restorable) {
@@ -222,20 +224,20 @@ fun ChatScreen(
         val wide = maxWidth >= 640.dp
         val panelWidth = (maxWidth * 0.32f).coerceIn(288.dp, 400.dp)
         BackHandler(enabled = source != null && !compact, onBack = closeSource)
-        val sidebar = @Composable {
-            Sidebar(
+        val chatRail = @Composable {
+            ChatRail(
                 chats = state.chats,
                 activeId = state.id,
                 onNew = {
-                    closeDrawer()
+                    closeRail()
                     onNewChat()
                 },
                 onOpen = { id ->
-                    closeDrawer()
+                    closeRail()
                     onOpenChat(id)
                 },
                 onDelete = onDeleteChat,
-                modifier = Modifier.fillMaxSize(),
+                state = rail,
                 footer = footer,
             )
         }
@@ -243,7 +245,7 @@ fun ChatScreen(
             Column(modifier.imePadding()) {
                 ChatTopBar(
                     state.title.ifEmpty { "New chat" },
-                    onMenu = if (compact) ({ scope.launch { drawerState.open() } }) else null,
+                    onMenu = if (compact) ({ scope.launch { rail.expand() } }) else null,
                     // A chat with nothing in it is already new.
                     onNewChat = if (compact && state.messages.isNotEmpty()) onNewChat else null,
                 )
@@ -271,54 +273,31 @@ fun ChatScreen(
         }
 
         if (compact) {
-            // A modal drawer over the chat on phones, which a swipe across the chat pulls in.
-            val sheetWidth = minOf(maxWidth - 56.dp, DrawerDefaults.MaximumDrawerWidth)
-            val sheetPx = with(LocalDensity.current) { sheetWidth.toPx() }
-            val drawerShows by remember(sheetPx) {
-                derivedStateOf {
-                    drawerState.currentValue == DrawerValue.Open ||
-                        drawerState.targetValue == DrawerValue.Open ||
-                        drawerState.currentOffset.let { !it.isNaN() && it > -sheetPx + 1f }
-                }
-            }
-            ModalNavigationDrawer(
-                drawerContent = {
-                    ModalDrawerSheet(drawerState, Modifier.width(sheetWidth)) {
-                        // Composed only while it shows, so a closed drawer is neither read out nor found.
-                        if (drawerShows) sidebar()
-                    }
-                },
-                drawerState = drawerState,
-            ) {
-                chat(Modifier.fillMaxSize())
-            }
+            // A swipe across the chat pulls the rail in, as it did the drawer.
+            chat(Modifier.fillMaxSize().swipeOpens { scope.launch { rail.expand() } })
+            chatRail()
         } else {
-            PermanentNavigationDrawer(
-                drawerContent = {
-                    PermanentDrawerSheet(Modifier.width(SidebarWidth), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) { sidebar() }
-                },
-            ) {
-                Row(Modifier.fillMaxSize()) {
-                    chat(Modifier.weight(1f).fillMaxHeight())
-                    // Beside the chat on wide screens.
-                    if (source != null && open != null) {
-                        val sources = sourceAnswer?.sources.orEmpty()
-                        val listed = remember(sourceAnswer?.content, sources.size) {
-                            referencedNumbers(sources.size, citedNumbers(sourceAnswer?.content.orEmpty(), sources.size))
-                        }
-                        VerticalDivider()
-                        key(source.id) {
-                            SourcesPanel(
-                                source,
-                                open.number,
-                                remember(listed, open.number) { sourcePages(listed, open.number, sources.size) },
-                                { number -> openSource = OpenSource(open.messageId, number) },
-                                closeSource,
-                                Modifier.width(panelWidth).fillMaxHeight(),
-                                sourceRating,
-                                rateSource,
-                            )
-                        }
+            Row(Modifier.fillMaxSize()) {
+                chatRail()
+                chat(Modifier.weight(1f).fillMaxHeight())
+                // Beside the chat on wide screens.
+                if (source != null && open != null) {
+                    val sources = sourceAnswer?.sources.orEmpty()
+                    val listed = remember(sourceAnswer?.content, sources.size) {
+                        referencedNumbers(sources.size, citedNumbers(sourceAnswer?.content.orEmpty(), sources.size))
+                    }
+                    key(source.id) {
+                        SourcesPanel(
+                            source,
+                            open.number,
+                            remember(listed, open.number) { sourcePages(listed, open.number, sources.size) },
+                            { number -> openSource = OpenSource(open.messageId, number) },
+                            closeSource,
+                            // The bars' insets pad the card's margin, so the passage inside needs none of its own.
+                            Modifier.width(panelWidth).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(top = 8.dp, end = 12.dp, bottom = 12.dp),
+                            sourceRating,
+                            rateSource,
+                        )
                     }
                 }
             }
@@ -358,8 +337,31 @@ fun ChatScreen(
     }
 }
 
+/** Calls [onOpen] when a finger drags across this towards the end, past the touch slop and 48dp more. */
+@Composable
+private fun Modifier.swipeOpens(onOpen: () -> Unit): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return pointerInput(onOpen, rtl) { swipes(rtl, onOpen) }
+}
+
+private suspend fun PointerInputScope.swipes(rtl: Boolean, onOpen: () -> Unit) {
+    val threshold = 48.dp.toPx()
+    var dragged = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { dragged = 0f },
+        onHorizontalDrag = { change, amount ->
+            dragged += if (rtl) -amount else amount
+            if (dragged > threshold) {
+                change.consume()
+                dragged = Float.NEGATIVE_INFINITY
+                onOpen()
+            }
+        },
+    )
+}
+
 /**
- * The bar above the chat: on phones, a center-aligned top app bar with the drawer's button, the open chat's
+ * The bar above the chat: on phones, a center-aligned top app bar with the rail's button, the open chat's
  * title and a new chat; on wide screens, a small top app bar with the title alone.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -376,9 +378,14 @@ private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> U
     }
     CenterAlignedTopAppBar(
         title = heading,
-        navigationIcon = { IconButton(onMenu) { Icon(Icons.Menu, contentDescription = "Open chats") } },
+        navigationIcon = { IconButton(onMenu, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Menu, contentDescription = "Open chats") } },
         actions = {
-            if (onNewChat != null) IconButton(onNewChat) { Icon(Icons.NewChat, contentDescription = "New chat") }
+            // The screen's main action stands out in a tonal container.
+            if (onNewChat != null) {
+                FilledTonalIconButton(onNewChat, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(end = 4.dp)) {
+                    Icon(Icons.NewChat, contentDescription = "New chat")
+                }
+            }
         },
         colors = colors,
     )
@@ -441,11 +448,11 @@ private fun Conversation(
 /** Lines a question shows before it folds. */
 private const val FOLDED_LINES = 8
 
-/** A question, in a secondary container bubble at the end of the column, with a tail towards its corner. */
+/** A question, in a primary container bubble at the end of the column, with a tail towards its corner. */
 @Composable
 private fun UserMessage(content: String, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 4.dp, bottomStart = 20.dp)
+    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 8.dp, bottomStart = 28.dp)
     // Long when the fold hides some of the question, measured while folded; a tap opens or closes it.
     var long by remember(content) { mutableStateOf(false) }
     var open by rememberSaveable(content) { mutableStateOf(false) }
@@ -454,8 +461,8 @@ private fun UserMessage(content: String, modifier: Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
         Surface(
             shape = shape,
-            color = colors.secondaryContainer,
-            contentColor = colors.onSecondaryContainer,
+            color = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
             modifier = Modifier
                 .widthIn(max = maxWidth * 0.85f)
                 .then(
@@ -466,7 +473,7 @@ private fun UserMessage(content: String, modifier: Modifier) {
                     },
                 ),
         ) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (foldable) 4.dp else 12.dp)) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = if (foldable) 6.dp else 14.dp)) {
                 SelectionContainer {
                     Text(
                         content,
@@ -551,16 +558,17 @@ private fun Reply(
     }
 }
 
-/** What the answer is waiting on, beside a circular progress indicator. */
+/** What the answer is waiting on, beside Material's loading indicator, whose shape morphs as it turns. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Progress(label: String, modifier: Modifier) {
     Row(
         modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LoadingIndicator(Modifier.size(48.dp).offset(x = (-4).dp))
+        Text(label, style = MaterialTheme.typography.bodyLargeEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -592,7 +600,7 @@ private fun ComposerArea(
                     .navigationBarsPadding()
                     .padding(top = 16.dp, bottom = if (wide) 16.dp else 12.dp),
             ) {
-                Box(if (state.messages.isEmpty()) Modifier.rise(welcome, REVEAL_MILLIS, TAGLINE_MILLIS) else Modifier) {
+                Box(if (state.messages.isEmpty()) Modifier.rise(welcome, TAGLINE_MILLIS) else Modifier) {
                     Composer(state, onDraftChange, onSubmit, onStop)
                 }
             }
@@ -600,14 +608,17 @@ private fun ComposerArea(
     }
 }
 
-/** The message box: a fully rounded container, its text and, at its end, a filled icon button to send or stop. */
+/**
+ * The message box: an extra large rounded container, its text and, at its end, a wide filled icon button to send,
+ * or a tonal one to stop, whose shapes morph as they are pressed.
+ */
 @Composable
 private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit: () -> Unit, onStop: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val compact = LocalCompact.current
     val canSend = !state.busy && state.draft.isNotBlank()
     val text = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
-    Surface(shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(start = 20.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -660,17 +671,32 @@ private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                if (state.busy) SendButton(Icons.Stop, "Stop answering", enabled = true, onStop)
-                else SendButton(Icons.ArrowUp, "Send message", canSend, onSubmit)
+                if (state.busy) StopButton(onStop) else SendButton(canSend, onSubmit)
             }
         }
     }
 }
 
 @Composable
-private fun SendButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledIconButton(onClick, Modifier.size(48.dp), enabled = enabled) {
-        Icon(icon, contentDescription = label)
+private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
+    FilledIconButton(
+        onClick,
+        shapes = IconButtonDefaults.shapes(),
+        modifier = Modifier.size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
+        enabled = enabled,
+    ) {
+        Icon(Icons.ArrowUp, contentDescription = "Send message")
+    }
+}
+
+@Composable
+private fun StopButton(onClick: () -> Unit) {
+    FilledTonalIconButton(
+        onClick,
+        shapes = IconButtonDefaults.shapes(),
+        modifier = Modifier.size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
+    ) {
+        Icon(Icons.Stop, contentDescription = "Stop answering")
     }
 }
 
@@ -680,7 +706,7 @@ private fun ReplyError(message: String, onRetry: (() -> Unit)?, modifier: Modifi
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = colors.errorContainer,
         contentColor = colors.onErrorContainer,
     ) {
@@ -692,7 +718,7 @@ private fun ReplyError(message: String, onRetry: (() -> Unit)?, modifier: Modifi
             Icon(Icons.Alert, contentDescription = null, Modifier.size(20.dp))
             Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             if (onRetry != null) {
-                TextButton(onRetry, colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)) {
+                TextButton(onRetry, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)) {
                     Icon(Icons.Retry, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
                     Text("Try again", Modifier.padding(start = ButtonDefaults.IconSpacing))
                 }

@@ -2,10 +2,19 @@ package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -14,46 +23,78 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
 
 // The empty chat.
-
-/** How long the composer takes to rise in under the greeting. */
-const val REVEAL_MILLIS = 480
 
 /** When the greeting is half written, so the composer can rise in under it. */
 const val TAGLINE_MILLIS = PEN_MILLIS / 2
 
-/** The empty chat: a greeting for the time of day, picked once as the chat opens. On phones it sits by the message box. */
+/**
+ * The empty chat, its hero moment: a leaf in a cookie of Material's shape library, which springs in, over a greeting
+ * for the time of day, picked once as the chat opens. On phones it sits by the message box.
+ */
 @Composable
 fun Welcome(bottomPadding: Dp) {
     val line = remember { greeting() }
     val compact = LocalCompact.current
     Box(
-        Modifier.fillMaxSize().padding(start = if (compact) 20.dp else 16.dp, end = if (compact) 20.dp else 16.dp, bottom = bottomPadding),
+        Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = bottomPadding),
         contentAlignment = if (compact) Alignment.BottomStart else Alignment.Center,
     ) {
-        if (compact) {
-            Tagline(line, TextAlign.Start, Modifier.padding(bottom = 32.dp))
-        } else {
-            Tagline(line, TextAlign.Center, Modifier.padding(vertical = 64.dp))
+        Column(
+            Modifier.padding(vertical = if (compact) 32.dp else 64.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalAlignment = if (compact) Alignment.Start else Alignment.CenterHorizontally,
+        ) {
+            Emblem(if (compact) 88.dp else 112.dp)
+            Tagline(line, if (compact) TextAlign.Start else TextAlign.Center, Modifier)
         }
     }
 }
 
+/** The app's leaf in a nine-sided cookie, which turns and grows in on the slow spatial spring once the launch screen lifts. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Emblem(size: Dp) {
+    val colors = MaterialTheme.colorScheme
+    val launching = LocalLaunching.current
+    val spring = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(launching) { if (!launching) grow.animateTo(1f, spring) }
+    Box(
+        Modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = grow.value
+                scaleY = grow.value
+                alpha = grow.value.coerceIn(0f, 1f)
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { rotationZ = -120f * (1 - grow.value) }
+                .clip(MaterialShapes.Cookie9Sided.toShape())
+                .background(colors.primaryContainer),
+        )
+        Icon(Icons.Leaf, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(size * 0.45f))
+    }
+}
+
 /**
- * The greeting in the name's serif, written out as the name is once the launch screen lifts: one line after
- * another, as a pen would.
+ * The greeting in Material's emphasized display type, written out as the name is once the launch screen lifts:
+ * one line after another, as a pen would.
  */
 @Composable
 private fun Tagline(text: String, align: TextAlign, modifier: Modifier) {
@@ -63,11 +104,8 @@ private fun Tagline(text: String, align: TextAlign, modifier: Modifier) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     BasicText(
         text,
-        // Material's display type, in the name's serif.
-        style = MaterialTheme.typography.displaySmall.copy(
+        style = (if (LocalCompact.current) MaterialTheme.typography.displaySmallEmphasized else MaterialTheme.typography.displayMediumEmphasized).copy(
             color = MaterialTheme.colorScheme.onSurface,
-            fontFamily = Fonts.brand,
-            lineHeight = 1.15.em,
             textAlign = align,
         ),
         onTextLayout = { layout = it },

@@ -1,5 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,7 +55,7 @@ fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit
                         .padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                    Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.semantics { heading() })
                     content()
                 }
             }
@@ -68,10 +70,11 @@ fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit
             // The content pads itself for the keyboard and the navigation bar.
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                TopAppBar(
+                // A flexible app bar's large, emphasized title leads the page.
+                MediumFlexibleTopAppBar(
                     title = { Text(title, modifier = Modifier.semantics { heading() }) },
                     navigationIcon = {
-                        IconButton(onClose) { Icon(Icons.Close, contentDescription = "Close") }
+                        IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close") }
                     },
                     windowInsets = TopAppBarDefaults.windowInsets,
                 )

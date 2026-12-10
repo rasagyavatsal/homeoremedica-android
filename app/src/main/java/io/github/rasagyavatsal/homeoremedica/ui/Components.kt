@@ -2,13 +2,14 @@ package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -23,7 +24,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
 import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
 
 /** Keys that have already played their entrance, so items scrolled back into view do not replay it. */
@@ -34,16 +34,27 @@ class Entrances {
 
 val LocalEntrances = compositionLocalOf { Entrances() }
 
-/** An entrance: fade in while moving up 6dp, after [delayMillis] and once the launch screen lifts. */
+/**
+ * An entrance: up 12dp on the expressive spatial spring, which settles with a little bounce, as it fades in on the
+ * effects spring; after [delayMillis] and once the launch screen lifts.
+ */
 @Composable
-fun Modifier.rise(key: Any, durationMillis: Int = 320, delayMillis: Int = 0): Modifier {
+fun Modifier.rise(key: Any, delayMillis: Int = 0): Modifier {
     val entrances = LocalEntrances.current
     val launching = LocalLaunching.current
-    val progress = remember(key) { Animatable(if (entrances.first(key)) 0f else 1f) }
-    LaunchedEffect(key, launching) { if (!launching) progress.animateTo(1f, tween(durationMillis, delayMillis, easing = Ease)) }
+    val motion = MaterialTheme.motionScheme
+    val first = remember(key) { entrances.first(key) }
+    val lift = remember(key) { Animatable(if (first) 1f else 0f) }
+    val fade = remember(key) { Animatable(if (first) 0f else 1f) }
+    LaunchedEffect(key, launching) {
+        if (launching || fade.value == 1f) return@LaunchedEffect
+        delay(delayMillis.toLong())
+        launch { fade.animateTo(1f, motion.defaultEffectsSpec()) }
+        lift.animateTo(0f, motion.defaultSpatialSpec())
+    }
     return graphicsLayer {
-        alpha = progress.value
-        translationY = (1 - progress.value) * 6.dp.toPx()
+        alpha = fade.value
+        translationY = lift.value * 12.dp.toPx()
     }
 }
 

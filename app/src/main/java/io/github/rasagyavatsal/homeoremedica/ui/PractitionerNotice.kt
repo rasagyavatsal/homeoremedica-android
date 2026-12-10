@@ -1,5 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +27,7 @@ fun PractitionerNotice(onAcknowledge: () -> Unit) {
     val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
     AlertDialog(
         onDismissRequest = onAcknowledge,
-        title = { Text("For homeopathy practitioners") },
+        title = { Text("For homeopathy practitioners", style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("HomeoRemedica is a reference tool for qualified homeopathy doctors. It is not intended for patients or self-treatment.")
@@ -45,6 +47,6 @@ fun PractitionerNotice(onAcknowledge: () -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(onAcknowledge) { Text("I understand") } },
+        confirmButton = { Button(onAcknowledge, shapes = ButtonDefaults.shapes()) { Text("I understand") } },
     )
 }

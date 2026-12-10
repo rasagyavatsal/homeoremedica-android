@@ -1,7 +1,15 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
@@ -11,9 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +42,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import io.github.rasagyavatsal.homeoremedica.ui.theme.DynamicColorAvailable
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
 import io.github.rasagyavatsal.homeoremedica.ui.theme.LocalThemeControl
 import io.github.rasagyavatsal.homeoremedica.ui.theme.ThemeChoice
 
@@ -49,10 +53,11 @@ fun ThemeToggle(modifier: Modifier = Modifier) {
     // Each new icon turns in; the first one shows at once.
     val first = remember { mutableStateOf(true) }
     SideEffect { first.value = false }
-    IconButton(control.cycle, modifier) {
+    IconButton(control.cycle, shapes = IconButtonDefaults.shapes(), modifier = modifier) {
         key(choice) {
             val turn = remember { Animatable(if (first.value) 1f else 0f) }
-            LaunchedEffect(Unit) { turn.animateTo(1f, tween(320, easing = Ease)) }
+            val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+            LaunchedEffect(Unit) { turn.animateTo(1f, spring) }
             Icon(
                 choice.icon,
                 contentDescription = choice.label,
@@ -68,25 +73,42 @@ fun ThemeToggle(modifier: Modifier = Modifier) {
     }
 }
 
-/** The system, light and dark themes as a single-choice segmented button row. */
+/**
+ * The system, light and dark themes as a connected button group, Material 3 Expressive's single choice in place of
+ * segmented buttons: the chosen one turns fully round.
+ */
 @Composable
 fun ThemePicker(modifier: Modifier = Modifier) {
     val control = LocalThemeControl.current
     val haptics = LocalHapticFeedback.current
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+    val last = ThemeChoice.entries.lastIndex
+    Row(
+        modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
         ThemeChoice.entries.forEachIndexed { index, choice ->
             val chosen = choice == control.choice
-            SegmentedButton(
-                selected = chosen,
-                onClick = {
+            ToggleButton(
+                checked = chosen,
+                onCheckedChange = {
                     if (!chosen) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     control.choose(choice)
                 },
-                shape = SegmentedButtonDefaults.itemShape(index, ThemeChoice.entries.size),
-                icon = { SegmentedButtonDefaults.Icon(chosen) { Icon(choice.icon, contentDescription = null, Modifier.size(SegmentedButtonDefaults.IconSize)) } },
-                modifier = Modifier.semantics { contentDescription = choice.label },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics {
+                        role = Role.RadioButton
+                        contentDescription = choice.label
+                    },
             ) {
-                Text(choice.name)
+                Icon(if (chosen) Icons.Check else choice.icon, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                Text(choice.name, maxLines = 1)
             }
         }
     }

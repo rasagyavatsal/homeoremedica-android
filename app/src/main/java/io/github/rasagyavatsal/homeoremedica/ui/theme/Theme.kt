@@ -1,8 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.ui.theme
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -13,7 +11,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import android.os.Build
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -29,9 +28,6 @@ object Fonts {
     /** The wordmark's face only. */
     val brand: FontFamily = FontFamily(Font(R.font.instrument_serif), Font(R.font.instrument_serif_italic, style = FontStyle.Italic))
 }
-
-/** Material's standard easing. */
-val Ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 // Material 3 colour schemes generated from the brand's herb green, #3D6B4F, with Material's tonal spot scheme.
 
@@ -172,8 +168,14 @@ private fun ColorScheme.lerp(other: ColorScheme, fraction: Float): ColorScheme {
     )
 }
 
-/** Material's type scale in the system's sans face; the name and the greeting use [Fonts.brand]. */
+/**
+ * Material's type scale in the system's sans face, with its emphasized styles for what leads a screen; the name
+ * uses [Fonts.brand].
+ */
 private val Typography = Typography()
+
+/** Material 3 Expressive's spring motion, which every component and the app's own animations follow. */
+private val Motion = MotionScheme.expressive()
 
 /** The colour theme: the system's, or one the reader chose. */
 enum class ThemeChoice(val key: String, val label: String) {
@@ -201,16 +203,19 @@ class ThemeControl(
 
 val LocalThemeControl = staticCompositionLocalOf { ThemeControl(ThemeChoice.System, choose = {}) }
 
-/** Material 3 in the brand's colours, or the wallpaper's when [dynamic]. */
+/**
+ * Material 3 Expressive in the brand's colours, or the wallpaper's when [dynamic]: its springs, its rounder shape
+ * scale and its type scale with emphasized styles.
+ */
 @Composable
 fun HomeoRemedicaTheme(dark: Boolean = isSystemInDarkTheme(), dynamic: Boolean = false, content: @Composable () -> Unit) {
-    // A change of theme crossfades every colour.
-    val fraction by animateFloatAsState(if (dark) 1f else 0f, tween(320, easing = Ease), label = "theme")
+    // A change of theme crossfades every colour, on the slow effects spring.
+    val fraction by animateFloatAsState(if (dark) 1f else 0f, Motion.slowEffectsSpec(), label = "theme")
     val schemes = colorSchemes(dynamic)
     val scheme = when (fraction) {
         0f -> schemes.first
         1f -> schemes.second
         else -> schemes.first.lerp(schemes.second, fraction)
     }
-    MaterialTheme(colorScheme = scheme, typography = Typography, shapes = Shapes(), content = content)
+    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = Motion, shapes = Shapes(), typography = Typography, content = content)
 }

@@ -1,5 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.IconButtonDefaults
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -177,7 +178,7 @@ private fun References(sources: List<Citation>, cited: Set<Int>, active: Int?, o
         border = if (highlighted) null else AssistChipDefaults.assistChipBorder(enabled = true),
         modifier = Modifier
             .padding(top = if (LocalCompact.current) 8.dp else 16.dp)
-            .rise(sources, 320)
+            .rise(sources)
             .semantics(mergeDescendants = true) {
                 contentDescription = count
                 onClick(label = "Open references", action = null)
@@ -213,11 +214,11 @@ private fun share(context: Context, answer: String) {
     context.startActivity(Intent.createChooser(send, "Share answer"))
 }
 
-/** One of an answer's actions: a standard icon button. */
+/** One of an answer's actions: a standard icon button, whose round shape squares off as it is pressed. */
 @Composable
 private fun ActionButton(icon: ImageVector, label: String, description: String = label, onClick: () -> Unit) {
     val compact = LocalCompact.current
-    IconButton(onClick, Modifier.semantics { onClick(label = label, action = null) }) {
+    IconButton(onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.semantics { onClick(label = label, action = null) }) {
         Icon(icon, contentDescription = description, Modifier.size(if (compact) ActionIcon else 20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

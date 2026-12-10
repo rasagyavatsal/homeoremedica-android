@@ -44,6 +44,9 @@ import kotlinx.coroutines.launch
 
 // Signing in, creating an account and resetting a password: a full-screen dialog on phones.
 
+/** Material's medium button height, for the page's main actions. */
+private val MediumButton = ButtonDefaults.MediumContainerHeight
+
 private enum class Mode(val title: String) {
     SignIn("Sign in"),
     SignUp("Create an account"),
@@ -103,12 +106,18 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
         if (mode != Mode.Reset && auth.google) {
             OutlinedButton(
                 { attempt({ auth.signInWithGoogle(context) }) },
-                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shapes = ButtonDefaults.shapesFor(MediumButton),
+                modifier = Modifier.fillMaxWidth().heightIn(min = MediumButton),
                 enabled = !working,
+                contentPadding = ButtonDefaults.contentPaddingFor(MediumButton),
             ) {
                 // Google's mark keeps its own colours.
-                Icon(Icons.Google, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(ButtonDefaults.IconSize))
-                Text("Continue with Google", modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+                Icon(Icons.Google, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(ButtonDefaults.iconSizeFor(MediumButton)))
+                Text(
+                    "Continue with Google",
+                    style = ButtonDefaults.textStyleFor(MediumButton),
+                    modifier = Modifier.padding(start = ButtonDefaults.iconSpacingFor(MediumButton)),
+                )
             }
             LabelledDivider("or with email")
         }
@@ -137,8 +146,15 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
             }
             error?.let { FormMessage(it) }
             if (sent) FormMessage("If an account uses ${email.trim()}, a reset link is on its way.", success = true)
-            Button(::submit, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !working) {
-                Text(if (mode == Mode.Reset) "Send reset link" else mode.title)
+            // The page's main action: a medium button whose round shape squares off as it is pressed.
+            Button(
+                ::submit,
+                shapes = ButtonDefaults.shapesFor(MediumButton),
+                modifier = Modifier.fillMaxWidth().heightIn(min = MediumButton),
+                enabled = !working,
+                contentPadding = ButtonDefaults.contentPaddingFor(MediumButton),
+            ) {
+                Text(if (mode == Mode.Reset) "Send reset link" else mode.title, style = ButtonDefaults.textStyleFor(MediumButton))
             }
         }
 
@@ -159,14 +175,14 @@ private fun AuthLinks(mode: Mode, switchTo: (Mode) -> Unit) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             when (mode) {
                 Mode.SignIn -> {
-                    TextButton({ switchTo(Mode.SignUp) }) { Text("Create an account") }
-                    TextButton({ switchTo(Mode.Reset) }) { Text("Forgot password?") }
+                    TextButton({ switchTo(Mode.SignUp) }, shapes = ButtonDefaults.shapes()) { Text("Create an account") }
+                    TextButton({ switchTo(Mode.Reset) }, shapes = ButtonDefaults.shapes()) { Text("Forgot password?") }
                 }
                 Mode.SignUp -> Row(verticalAlignment = Alignment.CenterVertically) {
                     prompt("Already have an account?")
-                    TextButton({ switchTo(Mode.SignIn) }) { Text("Sign in") }
+                    TextButton({ switchTo(Mode.SignIn) }, shapes = ButtonDefaults.shapes()) { Text("Sign in") }
                 }
-                Mode.Reset -> TextButton({ switchTo(Mode.SignIn) }) { Text("Back to sign in") }
+                Mode.Reset -> TextButton({ switchTo(Mode.SignIn) }, shapes = ButtonDefaults.shapes()) { Text("Back to sign in") }
             }
         }
         return
@@ -179,17 +195,17 @@ private fun AuthLinks(mode: Mode, switchTo: (Mode) -> Unit) {
     ) {
         when (mode) {
             Mode.SignIn -> {
-                TextButton({ switchTo(Mode.Reset) }) { Text("Forgot password?") }
+                TextButton({ switchTo(Mode.Reset) }, shapes = ButtonDefaults.shapes()) { Text("Forgot password?") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     prompt("New here?")
-                    TextButton({ switchTo(Mode.SignUp) }) { Text("Create an account") }
+                    TextButton({ switchTo(Mode.SignUp) }, shapes = ButtonDefaults.shapes()) { Text("Create an account") }
                 }
             }
             Mode.SignUp -> Row(verticalAlignment = Alignment.CenterVertically) {
                 prompt("Already have an account?")
-                TextButton({ switchTo(Mode.SignIn) }) { Text("Sign in") }
+                TextButton({ switchTo(Mode.SignIn) }, shapes = ButtonDefaults.shapes()) { Text("Sign in") }
             }
-            Mode.Reset -> TextButton({ switchTo(Mode.SignIn) }) { Text("Back to sign in") }
+            Mode.Reset -> TextButton({ switchTo(Mode.SignIn) }, shapes = ButtonDefaults.shapes()) { Text("Back to sign in") }
         }
     }
 }
