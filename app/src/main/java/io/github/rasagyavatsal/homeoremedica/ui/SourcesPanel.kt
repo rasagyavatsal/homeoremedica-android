@@ -6,12 +6,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -204,26 +206,35 @@ private fun SourceHeader(
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(
-            Modifier.padding(top = 8.dp).size(28.dp),
-            shape = MaterialTheme.shapes.small,
-            color = colors.primary,
-            contentColor = colors.onPrimary,
-        ) {
-            Box(contentAlignment = Alignment.Center) { Text(number.toString(), style = MaterialTheme.typography.labelLarge) }
+    // A narrow panel, such as a phone's in landscape, puts the thumbs under the book, so its name keeps its words whole.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 360.dp
+        val rate = @Composable { modifier: Modifier ->
+            if (onRate != null) RatingButtons(rating, onRate, "Rate this passage", "Relevant", "Not relevant", modifier)
         }
-        Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(source.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Text(
-                if (source.remedyName != null && source.sectionTitle.isNotEmpty()) "${source.bookTitle} · ${source.sectionTitle}" else source.bookTitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onRate != null) RatingButtons(rating, onRate, "Rate this passage", "Relevant", "Not relevant")
-            trailing()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(
+                Modifier.padding(top = 8.dp).size(28.dp),
+                shape = MaterialTheme.shapes.small,
+                color = colors.primary,
+                contentColor = colors.onPrimary,
+            ) {
+                Box(contentAlignment = Alignment.Center) { Text(number.toString(), style = MaterialTheme.typography.labelLarge) }
+            }
+            Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(source.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(
+                    if (source.remedyName != null && source.sectionTitle.isNotEmpty()) "${source.bookTitle} · ${source.sectionTitle}" else source.bookTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+                // Lines the first thumb's icon up with the text above, inside its button's touch target.
+                if (stacked) rate(Modifier.offset(x = (-12).dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!stacked) rate(Modifier)
+                trailing()
+            }
         }
     }
 }
