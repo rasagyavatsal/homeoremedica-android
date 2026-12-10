@@ -1,5 +1,35 @@
 # Changelog
 
+## [3.10.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.9.0...v3.10.0) (2026-12-10)
+
+
+### Features
+
+* add a Material 3 theme in the brand's green ([09ee27e](https://github.com/rasagyavatsal/homeoremedica-android/commit/09ee27e65aa579454a63ebd9eeb81856a3d851a7))
+* give the chats rail Material's search bar, FAB and grouped menu ([e0d02f6](https://github.com/rasagyavatsal/homeoremedica-android/commit/e0d02f646a0a01a9ce739f17ab4e55c0738c3e49))
+* give the sign-in pages an Expressive hero ([76dc234](https://github.com/rasagyavatsal/homeoremedica-android/commit/76dc234e294a05b8c01a8c33101d70075d60df08))
+* lay out the chat with Material 3 navigation ([9dceda8](https://github.com/rasagyavatsal/homeoremedica-android/commit/9dceda862c1a31cb55d93dd63775ea2d7f87fb13))
+* make the composer a Material text field and the top bars Expressive ([494faa6](https://github.com/rasagyavatsal/homeoremedica-android/commit/494faa6f289da0018834cb25ca92d5c005e9c2a3))
+* open legal pages in a full-screen dialog with a large flexible bar ([4ac0abf](https://github.com/rasagyavatsal/homeoremedica-android/commit/4ac0abf52ee18b2f870c333b22b07f42c3cd261c))
+* put answer actions and thumbs in button groups and citations in badges ([28f5ea3](https://github.com/rasagyavatsal/homeoremedica-android/commit/28f5ea326b2f4ae33c8954e59c189c67e8a75625))
+* redesign the app in Material 3 Expressive ([31b0d77](https://github.com/rasagyavatsal/homeoremedica-android/commit/31b0d778d9c4174d964a7fd7db84f1a61d9706db))
+* show answers, ratings and sources with Material 3 ([deeddf1](https://github.com/rasagyavatsal/homeoremedica-android/commit/deeddf108a45a0228791cb3d44d9a8e65a01e587))
+* show chats and the account with Material 3 ([85fdd89](https://github.com/rasagyavatsal/homeoremedica-android/commit/85fdd89bc7de91b4625ecdca911770a728ee174c))
+* show dialogs and sign-in with Material 3 ([810aaa7](https://github.com/rasagyavatsal/homeoremedica-android/commit/810aaa7a53c4a6d3e0e60f7366a724e8031f50a8))
+* use Expressive menus and segmented lists for the account ([05809ba](https://github.com/rasagyavatsal/homeoremedica-android/commit/05809bab6097877f2b3ce3f4a5b0dfa9312c61cd))
+* use Material Symbols for the app's icons ([5ef9ace](https://github.com/rasagyavatsal/homeoremedica-android/commit/5ef9ace76dd130bb77c224ee52c3e463fe599e45))
+
+
+### Bug Fixes
+
+* correct website URL in Play Store listing ([7acbf7c](https://github.com/rasagyavatsal/homeoremedica-android/commit/7acbf7c131b7d1b36e309184c5e3a5d134b7253f))
+* give the drawer's New chat button an accessible name ([7ed468a](https://github.com/rasagyavatsal/homeoremedica-android/commit/7ed468ab06d5a737d7967939976652c7b570b01d))
+* keep a source's book name whole in a narrow sources panel ([053c7a7](https://github.com/rasagyavatsal/homeoremedica-android/commit/053c7a7b3c66b32c39336f6b9227820c35115d10))
+* keep the account sheet's bar icons readable when the theme changes ([9fcbe21](https://github.com/rasagyavatsal/homeoremedica-android/commit/9fcbe218cee9c325d2545cb3857ba6dc65c2265b))
+* line the wide chat title up with the conversation beside a cutout ([4499177](https://github.com/rasagyavatsal/homeoremedica-android/commit/44991773210bde7aee0561d29a71ca08cf9735fd))
+* line up the chat actions with the drawer's edge ([598512e](https://github.com/rasagyavatsal/homeoremedica-android/commit/598512ea68641c08562bee9cb2644b2c20943e7f))
+* show readable bar icons over the full-screen sign-in page ([7bc2b25](https://github.com/rasagyavatsal/homeoremedica-android/commit/7bc2b253316bbb974653f83274d4b7bcea1a38d5))
+
 ## [3.9.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.8.0...v3.9.0) (2026-11-27)
 
 
