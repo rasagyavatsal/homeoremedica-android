@@ -1,5 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Spacer
@@ -12,12 +14,10 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -28,7 +28,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,7 +37,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import io.github.rasagyavatsal.homeoremedica.ui.theme.DynamicColorAvailable
@@ -114,31 +112,35 @@ fun ThemePicker(modifier: Modifier = Modifier) {
     }
 }
 
-/** A switch that takes the app's colours from the wallpaper, where Android offers them. */
+/** A switch that takes the app's colours from the wallpaper, where Android offers them, as a segmented list item. */
 @Composable
 fun DynamicColorSwitch(modifier: Modifier = Modifier) {
     if (!DynamicColorAvailable) return
     val control = LocalThemeControl.current
-    ListItem(
-        headlineContent = { Text("Wallpaper colours") },
-        supportingContent = { Text("Match the app to your wallpaper") },
+    SegmentedListItem(
+        checked = control.dynamic,
+        onCheckedChange = { control.setDynamic(it) },
+        shapes = ListItemDefaults.segmentedShapes(0, 1),
         leadingContent = { Icon(Icons.Palette, contentDescription = null) },
+        supportingContent = { Text("Match the app to your wallpaper") },
         trailingContent = { Switch(checked = control.dynamic, onCheckedChange = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = modifier.toggleable(control.dynamic, role = Role.Switch) { control.setDynamic(it) },
-    )
+        modifier = modifier,
+    ) {
+        Text("Wallpaper colours")
+    }
 }
 
-/** The same switch as a menu item, for the account menu on wide screens. */
+/** The same switch as a checkable item of the account menu on wide screens. */
 @Composable
 fun DynamicColorMenuItem() {
     val control = LocalThemeControl.current
-    DropdownMenuItem(
+    CheckableDropdownMenuItem(
+        checked = control.dynamic,
+        onCheckedChange = { control.setDynamic(it) },
         text = { Text("Wallpaper colours") },
+        shapes = MenuDefaults.itemShape(0, 1),
         leadingIcon = { Icon(Icons.Palette, contentDescription = null) },
-        trailingIcon = { Switch(checked = control.dynamic, onCheckedChange = null) },
-        onClick = { control.setDynamic(!control.dynamic) },
-        modifier = Modifier.semantics { stateDescription = if (control.dynamic) "On" else "Off" },
+        trailingContent = { Switch(checked = control.dynamic, onCheckedChange = null) },
     )
 }
 
