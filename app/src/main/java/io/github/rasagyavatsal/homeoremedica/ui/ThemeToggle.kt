@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
 import io.github.rasagyavatsal.homeoremedica.ui.theme.LocalThemeControl
@@ -110,7 +111,7 @@ fun ThemePicker(modifier: Modifier = Modifier) {
     }
 }
 
-private val ThemeChoice.icon get() = when (this) {
+private val ThemeChoice.icon: ImageVector @Composable get() = when (this) {
     ThemeChoice.System -> Icons.Monitor
     ThemeChoice.Light -> Icons.Sun
     ThemeChoice.Dark -> Icons.Moon
