@@ -1,9 +1,11 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,16 +20,13 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,26 +36,29 @@ import androidx.compose.ui.window.DialogProperties
 /**
  * A task such as signing in: Material's full-screen dialog on phones, with a close button in its top app bar
  * and room for the keyboard, and a basic dialog on wide screens. Back and the close button call [onClose].
+ * The [header] leads the page and names it, as [title] names it to accessibility services.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit, content: @Composable () -> Unit) {
     if (!LocalCompact.current) {
-        BasicAlertDialog(onDismissRequest = onClose, modifier = Modifier.semantics { paneTitle = title }) {
+        BasicAlertDialog(
+            onDismissRequest = onClose,
+            modifier = Modifier.padding(24.dp).widthIn(max = 760.dp).semantics { paneTitle = title },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
             Surface(
                 shape = AlertDialogDefaults.shape,
                 color = AlertDialogDefaults.containerColor,
                 tonalElevation = AlertDialogDefaults.TonalElevation,
             ) {
-                Column(
-                    Modifier
-                        .widthIn(max = 400.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.semantics { heading() })
-                    content()
+                // Two panes: the header on the left and the form, which scrolls on short screens, on the right.
+                Row(Modifier.padding(32.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                    Column(Modifier.weight(1f)) { header() }
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) { content() }
                 }
             }
         }
@@ -70,9 +72,9 @@ fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit
             // The content pads itself for the keyboard and the navigation bar.
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                // A flexible app bar's large, emphasized title leads the page.
-                MediumFlexibleTopAppBar(
-                    title = { Text(title, modifier = Modifier.semantics { heading() }) },
+                // Only the way out: the header below names the page.
+                TopAppBar(
+                    title = {},
                     navigationIcon = {
                         IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close") }
                     },
@@ -80,19 +82,22 @@ fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit
                 )
             },
         ) { padding ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                // At the bottom of the page, within a thumb's reach, and just above the keyboard once it opens.
-                verticalArrangement = Arrangement.Bottom,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Column(Modifier.widthIn(max = 440.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) { content() }
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
+                // The header at the top and the form at the bottom, within a thumb's reach and just above the
+                // keyboard once it opens; the page scrolls when the two do not fit.
+                Column(
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(bottom = 32.dp)) { header() }
+                    Column(Modifier.widthIn(max = 440.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) { content() }
+                }
             }
         }
     }

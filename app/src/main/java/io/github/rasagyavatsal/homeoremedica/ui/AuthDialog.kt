@@ -1,5 +1,32 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.graphics.shapes.toPath
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.Morph
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -47,10 +74,10 @@ import kotlinx.coroutines.launch
 /** Material's medium button height, for the page's main actions. */
 private val MediumButton = ButtonDefaults.MediumContainerHeight
 
-private enum class Mode(val title: String) {
-    SignIn("Sign in"),
-    SignUp("Create an account"),
-    Reset("Reset your password"),
+private enum class Mode(val title: String, val lead: String) {
+    SignIn("Sign in", "Keep your chats on every device you use."),
+    SignUp("Create an account", "Save your chats, and rate answers to make them better."),
+    Reset("Reset your password", "We’ll email you a link to choose a new one."),
 }
 
 @Composable
@@ -102,7 +129,7 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
         sent = false
     }
 
-    TaskPage(mode.title, onClose) {
+    TaskPage(mode.title, onClose, header = { AuthHeader(mode) }) {
         if (mode != Mode.Reset && auth.google) {
             OutlinedButton(
                 { attempt({ auth.signInWithGoogle(context) }) },
@@ -122,7 +149,10 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
             LabelledDivider("or with email")
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             FormField(
                 "Email",
                 email,
@@ -161,6 +191,118 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
         AuthLinks(mode, ::switchTo)
 
         if (mode != Mode.Reset) LegalNote()
+    }
+}
+
+/**
+ * The page's hero: an emblem that morphs from one of Material's shapes to another as the page moves between
+ * signing in, signing up and resetting a password, over the page's name in emphasized type and a line on why.
+ */
+@Composable
+private fun AuthHeader(mode: Mode) {
+    val compact = LocalCompact.current
+    val motion = MaterialTheme.motionScheme
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 24.dp else 16.dp)) {
+        AuthEmblem(mode, if (compact) 96.dp else 64.dp)
+        AnimatedContent(
+            mode,
+            transitionSpec = {
+                (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it / 4 })
+                    .togetherWith(fadeOut(motion.fastEffectsSpec()))
+                    .using(SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSpec() })
+            },
+            label = "heading",
+        ) { shown ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    shown.title,
+                    style = if (compact) MaterialTheme.typography.displaySmallEmphasized else MaterialTheme.typography.headlineMediumEmphasized,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(shown.lead, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Each page's shape and icon. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val Mode.shape: RoundedPolygon
+    get() = when (this) {
+        Mode.SignIn -> MaterialShapes.Cookie9Sided
+        Mode.SignUp -> MaterialShapes.Clover8Leaf
+        Mode.Reset -> MaterialShapes.SoftBurst
+    }
+
+private val Mode.icon: ImageVector
+    @Composable get() = when (this) {
+        Mode.SignIn -> Icons.SignIn
+        Mode.SignUp -> Icons.User
+        Mode.Reset -> Icons.Mail
+    }
+
+/**
+ * The page's shape in the primary container, which grows in when the page opens and, when the page changes,
+ * morphs into the next page's shape with a quarter turn on the expressive spatial spring.
+ */
+@Composable
+private fun AuthEmblem(mode: Mode, size: Dp) {
+    val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val spatial = motion.slowSpatialSpec<Float>()
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, spatial) }
+    // The morph runs from the shape shown last to the page's own, as progress goes from 0 to 1.
+    var from by remember { mutableStateOf(mode) }
+    var to by remember { mutableStateOf(mode) }
+    val progress = remember { Animatable(1f) }
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(mode) {
+        if (mode == to) return@LaunchedEffect
+        from = to
+        to = mode
+        progress.snapTo(0f)
+        launch { turn.animateTo(turn.targetValue + 90f, motion.defaultSpatialSpec()) }
+        progress.animateTo(1f, motion.defaultSpatialSpec())
+    }
+    val morph = remember(from, to) { Morph(from.shape, to.shape) }
+    val container = colors.primaryContainer
+    Box(
+        Modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = grow.value
+                scaleY = grow.value
+                alpha = grow.value.coerceIn(0f, 1f)
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { rotationZ = turn.value - 90f * (1 - grow.value) }
+                .drawWithCache {
+                    val path = Path()
+                    val scale = Matrix().apply { scale(this@drawWithCache.size.width, this@drawWithCache.size.height) }
+                    onDrawBehind {
+                        // The shapes are drawn in a unit square, scaled up to the emblem's size.
+                        path.reset()
+                        path.addPath(morph.toPath(progress.value).asComposePath())
+                        path.transform(scale)
+                        drawPath(path, container)
+                    }
+                },
+        )
+        AnimatedContent(
+            mode,
+            transitionSpec = {
+                (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f))
+                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f))
+            },
+            label = "emblem",
+        ) { shown ->
+            Icon(shown.icon, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(size * 0.4f))
+        }
     }
 }
 
