@@ -1,6 +1,13 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,7 +89,8 @@ fun ChatRail(
     footer: (@Composable () -> Unit)? = null,
 ) {
     val compact = LocalCompact.current
-    var query by rememberSaveable { mutableStateOf("") }
+    val search = rememberTextFieldState()
+    val query = search.text.toString()
     val header = @Composable {
         Column(Modifier.width(RailWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -98,7 +104,7 @@ fun ChatRail(
             }
             NewChatButton(onNew, Modifier.padding(horizontal = 20.dp))
             if (compact && !chats.isNullOrEmpty() || chats != null && chats.size >= SEARCH_FROM) {
-                SearchField(query, Modifier.padding(horizontal = 12.dp)) { query = it }
+                SearchField(search, Modifier.padding(horizontal = 12.dp))
             }
         }
     }
@@ -204,12 +210,12 @@ private fun RailChats(
 }
 
 /**
- * Starts a new chat: the rail's extended floating action button, flat within it. It fills the content slot itself:
- * the text-and-icon overload clears its label's semantics, which leaves the button without a name.
+ * Starts a new chat: the rail's small extended floating action button, flat within it. It fills the content slot
+ * itself: the text-and-icon overload clears its label's semantics, which leaves the button without a name.
  */
 @Composable
 private fun NewChatButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    ExtendedFloatingActionButton(
+    SmallExtendedFloatingActionButton(
         onClick = onClick,
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -221,30 +227,29 @@ private fun NewChatButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** Filters the chats by title: the input field of a Material search bar. */
+/** Filters the chats by title: Material's search bar, which stays collapsed to its input field. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchField(query: String, modifier: Modifier, onChange: (String) -> Unit) {
-    SearchBarDefaults.InputField(
-        query = query,
-        onQueryChange = onChange,
-        onSearch = {},
-        expanded = false,
-        onExpandedChange = {},
-        placeholder = { Text("Search chats") },
-        leadingIcon = { Icon(Icons.Search, contentDescription = null) },
-        trailingIcon = if (query.isNotEmpty()) {
-            { IconButton({ onChange("") }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Clear search") } }
-        } else {
-            null
+private fun SearchField(search: TextFieldState, modifier: Modifier) {
+    val bar = rememberSearchBarState()
+    SearchBar(
+        state = bar,
+        modifier = modifier.fillMaxWidth(),
+        inputField = {
+            SearchBarDefaults.InputField(
+                textFieldState = search,
+                searchBarState = bar,
+                onSearch = {},
+                placeholder = { Text("Search chats") },
+                leadingIcon = { Icon(Icons.Search, contentDescription = null) },
+                trailingIcon = if (search.text.isNotEmpty()) {
+                    { IconButton({ search.clearText() }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Clear search") } }
+                } else {
+                    null
+                },
+                modifier = Modifier.semantics { contentDescription = "Search chats" },
+            )
         },
-        colors = SearchBarDefaults.inputFieldColors(),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .semantics { contentDescription = "Search chats" }
-            // The search bar's filled, fully rounded container.
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, SearchBarDefaults.inputFieldShape),
     )
 }
 
@@ -270,16 +275,19 @@ private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onD
             IconButton({ menu = true }, shapes = IconButtonDefaults.shapes()) {
                 Icon(Icons.MoreVert, contentDescription = "Actions for “${chat.title}”")
             }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Delete chat") },
-                    leadingIcon = { Icon(Icons.Trash, contentDescription = null) },
-                    colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error, leadingIconColor = MaterialTheme.colorScheme.error),
-                    onClick = {
-                        menu = false
-                        onDelete()
-                    },
-                )
+            DropdownMenuPopup(menu, { menu = false }) {
+                DropdownMenuGroup(MenuDefaults.groupShape(0, 1)) {
+                    DropdownMenuItem(
+                        onClick = {
+                            menu = false
+                            onDelete()
+                        },
+                        text = { Text("Delete chat") },
+                        shape = MenuDefaults.standaloneItemShape,
+                        leadingIcon = { Icon(Icons.Trash, contentDescription = null) },
+                        colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error, leadingIconColor = MaterialTheme.colorScheme.error),
+                    )
+                }
             }
         }
     }
