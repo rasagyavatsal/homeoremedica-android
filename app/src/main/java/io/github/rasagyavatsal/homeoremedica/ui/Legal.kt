@@ -1,6 +1,10 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +26,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -214,59 +217,66 @@ private val Terms = listOf(
     p { mail(it) },
 )
 
-/** A legal page over the app; [onOpen] shows the other one from a link in its text and [onClose] returns to the app. */
+/** A legal page over the app, in a full-screen dialog; [onOpen] shows the other one from a link in its text and [onClose] returns to the app. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LegalPage(page: LegalPageName, onOpen: (LegalPageName) -> Unit, onClose: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val links = Links(colors, onOpen)
-    val scroll = key(page) { rememberScrollState() }
-    LaunchedEffect(page) { scroll.scrollTo(0) }
-    BackHandler(onBack = onClose)
+    // A full-screen dialog, so it opens over whatever opened it: the chats rail, the sign-in page or a notice.
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        BarsFollowTheme()
+        val colors = MaterialTheme.colorScheme
+        val links = Links(colors, onOpen)
+        val scroll = key(page) { rememberScrollState() }
+        LaunchedEffect(page) { scroll.scrollTo(0) }
 
-    val compact = LocalCompact.current
-    val type = MaterialTheme.typography
-    Scaffold(
-        topBar = {
-            // The bar names the page, so the page does not repeat it; phones choose the theme in the account sheet.
-            TopAppBar(
-                title = { Text(page.title, modifier = Modifier.semantics { heading() }) },
-                navigationIcon = { IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.ArrowLeft, contentDescription = "Back to HomeoRemedica") } },
-                actions = { if (!compact) ThemeToggle() },
-            )
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier
-                    .widthIn(max = 736.dp)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = if (compact) 16.dp else 24.dp),
-            ) {
-                val body = type.bodyLarge.copy(color = colors.onSurface)
-                SelectionContainer {
-                    Column(Modifier.padding(top = 8.dp, bottom = 48.dp)) {
-                        Text("Effective $EFFECTIVE", style = type.labelLarge, color = colors.onSurfaceVariant)
-                        for (section in if (page == LegalPageName.Privacy) Privacy else Terms) {
-                            when (section) {
-                                is Section.Heading -> Text(
-                                    section.text,
-                                    style = type.titleMedium,
-                                    color = colors.onSurface,
-                                    modifier = Modifier.padding(top = 32.dp).semantics { heading() },
-                                )
-                                is Section.Paragraph -> Text(
-                                    buildAnnotatedString { section.text.build(this, links) },
-                                    style = body,
-                                    modifier = Modifier.padding(top = 12.dp),
-                                )
-                                is Section.Bullets -> Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    for (item in section.items) {
-                                        Row {
-                                            Text("•", style = body, modifier = Modifier.padding(start = 8.dp).widthIn(min = 16.dp))
-                                            Text(buildAnnotatedString { item.build(this, links) }, style = body)
+        val compact = LocalCompact.current
+        val type = MaterialTheme.typography
+        val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        Scaffold(
+            modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
+            topBar = {
+                // A large flexible bar names the page, so the page does not repeat it, and collapses as it scrolls;
+                // phones choose the theme in the account sheet.
+                LargeFlexibleTopAppBar(
+                    title = { Text(page.title, modifier = Modifier.semantics { heading() }) },
+                    scrollBehavior = bar,
+                    navigationIcon = { IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.ArrowLeft, contentDescription = "Back to HomeoRemedica") } },
+                    actions = { if (!compact) ThemeToggle() },
+                )
+            },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .widthIn(max = 736.dp)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = if (compact) 16.dp else 24.dp),
+                ) {
+                    val body = type.bodyLarge.copy(color = colors.onSurface)
+                    SelectionContainer {
+                        Column(Modifier.padding(top = 8.dp, bottom = 48.dp)) {
+                            Text("Effective $EFFECTIVE", style = type.labelLarge, color = colors.onSurfaceVariant)
+                            for (section in if (page == LegalPageName.Privacy) Privacy else Terms) {
+                                when (section) {
+                                    is Section.Heading -> Text(
+                                        section.text,
+                                        style = type.titleMedium,
+                                        color = colors.onSurface,
+                                        modifier = Modifier.padding(top = 32.dp).semantics { heading() },
+                                    )
+                                    is Section.Paragraph -> Text(
+                                        buildAnnotatedString { section.text.build(this, links) },
+                                        style = body,
+                                        modifier = Modifier.padding(top = 12.dp),
+                                    )
+                                    is Section.Bullets -> Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        for (item in section.items) {
+                                            Row {
+                                                Text("•", style = body, modifier = Modifier.padding(start = 8.dp).widthIn(min = 16.dp))
+                                                Text(buildAnnotatedString { item.build(this, links) }, style = body)
+                                            }
                                         }
                                     }
                                 }
