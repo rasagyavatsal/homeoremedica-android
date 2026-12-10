@@ -1,8 +1,8 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.material3.Surface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,13 +80,13 @@ private fun Emblem(size: Dp) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Surface(
             Modifier
                 .matchParentSize()
-                .graphicsLayer { rotationZ = -120f * (1 - grow.value) }
-                .clip(MaterialShapes.Cookie9Sided.toShape())
-                .background(colors.primaryContainer),
-        )
+                .graphicsLayer { rotationZ = -120f * (1 - grow.value) },
+            shape = MaterialShapes.Cookie9Sided.toShape(),
+            color = colors.primaryContainer,
+        ) {}
         Icon(Icons.Leaf, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(size * 0.45f))
     }
 }
