@@ -1,183 +1,84 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
-
-/** Closes the dialog being composed, sliding its sheet away first on phones. */
-private val LocalDialogClose = compositionLocalOf<(() -> Unit)?> { null }
-
-/** What closes the dialog around this: its sheet's slide on phones, or [onClose]. */
-@Composable
-fun dialogClose(onClose: () -> Unit): () -> Unit = LocalDialogClose.current ?: onClose
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 /**
- * A modal dialog over the app, open while it is composed: a bottom sheet on phones, and a centred dialog
- * on wide screens, as the web app's (src/web/Dialog.tsx). Back, the scrim and the sheet's handle or the
- * dialog's close button call [onClose]; while it is not [dismissible], they do nothing.
+ * A task such as signing in: Material's full-screen dialog on phones, with a close button in its top app bar
+ * and room for the keyboard, and a basic dialog on wide screens. Back and the close button call [onClose].
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Dialog(
-    title: String,
-    onClose: () -> Unit,
-    description: String? = null,
-    dismissible: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    val colors = Theme.colors
-    if (LocalCompact.current) {
-        BottomSheet(title, onClose, title = title, dismissible = dismissible) {
-            CompositionLocalProvider(LocalDialogClose provides ::dismiss) {
+fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    if (!LocalCompact.current) {
+        BasicAlertDialog(onDismissRequest = onClose, modifier = Modifier.semantics { paneTitle = title }) {
+            Surface(
+                shape = AlertDialogDefaults.shape,
+                color = AlertDialogDefaults.containerColor,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+            ) {
                 Column(
                     Modifier
+                        .widthIn(max = 400.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    if (description != null) {
-                        BasicText(description, style = TextStyle(color = colors.textMuted, fontFamily = Fonts.sans, fontSize = 14.sp, lineHeight = 20.sp))
-                    }
+                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                     content()
                 }
             }
         }
         return
     }
-    val close = { if (dismissible) onClose() }
-    val shape = RoundedCornerShape(16.dp)
-    BackHandler(onBack = close)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().background(colors.scrim).pressable(label = "Close", onClick = close))
-        Column(
-            Modifier
-                .safeDrawingPadding()
-                .padding(16.dp)
-                .widthIn(max = 384.dp)
-                .fillMaxWidth()
-                .rise(title, 200)
-                .shadowLarge(shape, colors.shadow)
-                .background(colors.surfaceRaised, shape)
-                .border(1.dp, colors.border, shape)
-                // Scrolling also takes the dialog's taps, so they stay off the scrim.
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp)
-                .semantics { paneTitle = title },
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 0.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BasicText(
-                        title,
-                        style = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 22.sp, lineHeight = 28.sp),
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                    )
-                    if (dismissible) IconButton(Icons.Close, "Close", close, Modifier.padding(end = 0.dp), raised = true)
-                }
-                // The web app's `.dialog-description`.
-                if (description != null) {
-                    BasicText(description, style = TextStyle(color = colors.textMuted, fontFamily = Fonts.sans, fontSize = 13.sp, lineHeight = 18.sp))
-                }
-            }
-            content()
-        }
-    }
-}
-
-/**
- * A dialog's buttons, given in order of importance: stacked across the full width on phones, the most
- * important first, and in a row at the end on wide screens, the most important last.
- */
-@Composable
-fun DialogButtons(vararg buttons: @Composable (Modifier) -> Unit) {
-    if (LocalCompact.current) {
-        Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (button in buttons) button(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            for (button in buttons.reversed()) button(Modifier)
-        }
-    }
-}
-
-/**
- * A task such as signing in: a page over the whole app on phones, with a back arrow and room for the
- * keyboard, and a [Dialog] on wide screens. Back and the back arrow call [onClose].
- */
-@Composable
-fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
-    if (!LocalCompact.current) {
-        Dialog(title, onClose, content = content)
-        return
-    }
-    val colors = Theme.colors
-    Layer {
-        BackHandler(onBack = onClose)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(colors.canvas)
-                // Keeps touches off the app underneath.
-                .pointerInput(Unit) {}
-                .rise(Unit, 200)
-                .semantics { paneTitle = title },
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(Icons.ArrowLeft, "Close", onClose, size = 48.dp, iconSize = 22.dp, color = colors.text)
-                BasicText(
-                    title,
-                    style = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 18.sp, fontWeight = FontWeight.Medium),
-                    modifier = Modifier.semantics { heading() },
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Scaffold(
+            modifier = Modifier.semantics { paneTitle = title },
+            // The content pads itself for the keyboard and the navigation bar.
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                TopAppBar(
+                    title = { Text(title, modifier = Modifier.semantics { heading() }) },
+                    navigationIcon = {
+                        IconButton(onClose) { Icon(Icons.Close, contentDescription = "Close") }
+                    },
+                    windowInsets = TopAppBarDefaults.windowInsets,
                 )
-            }
+            },
+        ) { padding ->
             Column(
                 Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .padding(padding)
                     .imePadding()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
@@ -191,7 +92,3 @@ fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit
         }
     }
 }
-
-/** The body text of a dialog. */
-@Composable
-fun dialogText(): TextStyle = TextStyle(color = Theme.colors.text, fontFamily = Fonts.sans, fontSize = 15.sp, lineHeight = 21.sp)

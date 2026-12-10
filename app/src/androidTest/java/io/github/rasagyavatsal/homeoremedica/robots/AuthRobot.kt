@@ -1,6 +1,5 @@
 package io.github.rasagyavatsal.homeoremedica.robots
 
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -35,7 +34,7 @@ class AuthRobot(rule: ComposeTestRule) : Robot(rule) {
     }
 
     private fun field(label: String, value: String) {
-        val matcher = hasContentDescription(label) and hasSetTextAction()
+        val matcher = hasText(label) and hasSetTextAction()
         waitFor(matcher)
         rule.onNode(matcher).performTextInput(value)
     }

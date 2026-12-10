@@ -5,7 +5,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,26 +25,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.rasagyavatsal.homeoremedica.account.AuthClient
 import io.github.rasagyavatsal.homeoremedica.account.AuthException
 import io.github.rasagyavatsal.homeoremedica.account.authFormError
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
 import kotlinx.coroutines.launch
 
-// The web app's sign-in dialog (src/web/AuthDialog.tsx), a page of its own on phones.
+// Signing in, creating an account and resetting a password: a full-screen dialog on phones.
 
 private enum class Mode(val title: String) {
     SignIn("Sign in"),
@@ -94,20 +101,20 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
 
     TaskPage(mode.title, onClose) {
         if (mode != Mode.Reset && auth.google) {
-            Button(
-                "Continue with Google",
-                ButtonStyle.Outline,
+            OutlinedButton(
                 { attempt({ auth.signInWithGoogle(context) }) },
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 enabled = !working,
-                mark = Icons.Google,
-                minHeight = if (LocalCompact.current) 52.dp else 36.dp,
-            )
-            Divider("or with email")
+            ) {
+                // Google's mark keeps its own colours.
+                Icon(Icons.Google, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Text("Continue with Google", modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+            }
+            LabelledDivider("or with email")
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextField(
+            FormField(
                 "Email",
                 email,
                 { email = it },
@@ -117,7 +124,7 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
                 onAction = { if (mode == Mode.Reset) submit() else focus.moveFocus(FocusDirection.Down) },
             )
             if (mode != Mode.Reset) {
-                TextField(
+                FormField(
                     "Password",
                     password,
                     { password = it },
@@ -130,14 +137,9 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
             }
             error?.let { FormMessage(it) }
             if (sent) FormMessage("If an account uses ${email.trim()}, a reset link is on its way.", success = true)
-            Button(
-                if (mode == Mode.Reset) "Send reset link" else mode.title,
-                ButtonStyle.Primary,
-                ::submit,
-                Modifier.fillMaxWidth(),
-                enabled = !working,
-                minHeight = if (LocalCompact.current) 52.dp else 44.dp,
-            )
+            Button(::submit, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !working) {
+                Text(if (mode == Mode.Reset) "Send reset link" else mode.title)
+            }
         }
 
         AuthLinks(mode, ::switchTo)
@@ -146,23 +148,25 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
     }
 }
 
-/** The web app's `.dialog-links`: the other ways through the dialog. */
+/** The other ways through the dialog, as text buttons. */
 @Composable
 private fun AuthLinks(mode: Mode, switchTo: (Mode) -> Unit) {
-    val muted = TextStyle(color = Theme.colors.textMuted, fontFamily = Fonts.sans, fontSize = if (LocalCompact.current) 14.sp else 13.sp)
+    val prompt = @Composable { text: String ->
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (LocalCompact.current) {
         // One under another on phones, where a row would squeeze them.
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             when (mode) {
                 Mode.SignIn -> {
-                    TextButton("Create an account") { switchTo(Mode.SignUp) }
-                    TextButton("Forgot password?") { switchTo(Mode.Reset) }
+                    TextButton({ switchTo(Mode.SignUp) }) { Text("Create an account") }
+                    TextButton({ switchTo(Mode.Reset) }) { Text("Forgot password?") }
                 }
                 Mode.SignUp -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText("Already have an account? ", style = muted)
-                    TextButton("Sign in") { switchTo(Mode.SignIn) }
+                    prompt("Already have an account?")
+                    TextButton({ switchTo(Mode.SignIn) }) { Text("Sign in") }
                 }
-                Mode.Reset -> TextButton("Back to sign in") { switchTo(Mode.SignIn) }
+                Mode.Reset -> TextButton({ switchTo(Mode.SignIn) }) { Text("Back to sign in") }
             }
         }
         return
@@ -170,32 +174,32 @@ private fun AuthLinks(mode: Mode, switchTo: (Mode) -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         when (mode) {
             Mode.SignIn -> {
-                TextButton("Forgot password?") { switchTo(Mode.Reset) }
+                TextButton({ switchTo(Mode.Reset) }) { Text("Forgot password?") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText("New here? ", style = muted)
-                    TextButton("Create an account") { switchTo(Mode.SignUp) }
+                    prompt("New here?")
+                    TextButton({ switchTo(Mode.SignUp) }) { Text("Create an account") }
                 }
             }
             Mode.SignUp -> Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText("Already have an account? ", style = muted)
-                TextButton("Sign in") { switchTo(Mode.SignIn) }
+                prompt("Already have an account?")
+                TextButton({ switchTo(Mode.SignIn) }) { Text("Sign in") }
             }
-            Mode.Reset -> TextButton("Back to sign in") { switchTo(Mode.SignIn) }
+            Mode.Reset -> TextButton({ switchTo(Mode.SignIn) }) { Text("Back to sign in") }
         }
     }
 }
 
-/** The web app's `.legal-links`: what signing in agrees to. */
+/** What signing in agrees to. */
 @Composable
 private fun LegalNote() {
-    val colors = Theme.colors
     val openLegal = LocalOpenLegal.current
-    val link = TextLinkStyles(SpanStyle(color = colors.accentText))
-    BasicText(
+    val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
+    Text(
         buildAnnotatedString {
             append("By continuing, you agree to the ")
             for ((index, page) in listOf(LegalPageName.Terms, LegalPageName.Privacy).withIndex()) {
@@ -204,6 +208,7 @@ private fun LegalNote() {
             }
             append(".")
         },
-        style = TextStyle(color = colors.textSubtle, fontFamily = Fonts.sans, fontSize = 12.sp, lineHeight = 17.sp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

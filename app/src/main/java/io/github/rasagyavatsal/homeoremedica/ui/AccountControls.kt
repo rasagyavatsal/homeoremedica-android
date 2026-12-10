@@ -1,6 +1,13 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -101,41 +108,39 @@ fun DeleteAccountDialog(onDelete: suspend () -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    Dialog(
-        "Delete your account?",
-        onClose,
-        description = "This permanently deletes the account and every chat saved to it. It cannot be undone.",
-        dismissible = !working,
-    ) {
-        error?.let { FormMessage(it) }
-        val close = dialogClose(onClose)
-        DialogButtons(
-            { modifier ->
-                Button(
-                    if (working) "Deleting…" else "Delete account",
-                    ButtonStyle.Danger,
-                    {
-                        working = true
-                        error = null
-                        scope.launch {
-                            try {
-                                onDelete()
-                            } catch (failure: ApiException) {
-                                error = failure.message
-                                working = false
-                            }
+    AlertDialog(
+        onDismissRequest = { if (!working) onClose() },
+        icon = { Icon(Icons.Trash, contentDescription = null) },
+        title = { Text("Delete your account?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("This permanently deletes the account and every chat saved to it. It cannot be undone.")
+                error?.let { FormMessage(it) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                {
+                    working = true
+                    error = null
+                    scope.launch {
+                        try {
+                            onDelete()
+                        } catch (failure: ApiException) {
+                            error = failure.message
+                            working = false
                         }
-                    },
-                    modifier,
-                    enabled = !working,
-                    minHeight = if (LocalCompact.current) 48.dp else 36.dp,
-                )
-            },
-            { modifier ->
-                Button("Cancel", ButtonStyle.Quiet, close, modifier, enabled = !working, raised = true, minHeight = if (LocalCompact.current) 48.dp else 36.dp)
-            },
-        )
-    }
+                    }
+                },
+                enabled = !working,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(if (working) "Deleting…" else "Delete account")
+            }
+        },
+        dismissButton = { TextButton(onClose, enabled = !working) { Text("Cancel") } },
+        properties = DialogProperties(dismissOnBackPress = !working, dismissOnClickOutside = !working),
+    )
 }
 
 /** What an account menu lists; choosing any item closes the menu first. In a [sheet], items are rows to tap. */
