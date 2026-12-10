@@ -1,6 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica.robots
 
 import androidx.compose.ui.test.hasContentDescription
+import androidx.test.espresso.Espresso
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
@@ -10,8 +11,8 @@ import androidx.compose.ui.test.performTouchInput
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
 
 /**
- * The chats: a drawer that slides over the chat on phones and a sidebar beside it on wide screens, so the
- * same steps work on both.
+ * The chats: a modal navigation drawer over the chat on phones and a permanent one beside it on wide
+ * screens, so the same steps work on both.
  */
 class DrawerRobot(rule: ComposeTestRule) : Robot(rule) {
     fun open() {
@@ -19,10 +20,10 @@ class DrawerRobot(rule: ComposeTestRule) : Robot(rule) {
         waitFor(button("New chat"))
     }
 
-    /** Close the drawer with its close button, or its scrim where one shows; the sidebar on wide screens stays. */
+    /** Close the modal drawer with Back; the permanent drawer on wide screens, which has no menu button, stays. */
     fun close() {
-        if (exists(hasClickLabel("Close chats"))) {
-            press(hasClickLabel("Close chats"))
+        if (exists(hasContentDescription("Open chats")) && exists(button("New chat"))) {
+            Espresso.pressBack()
             waitForNo(button("New chat"))
         }
     }

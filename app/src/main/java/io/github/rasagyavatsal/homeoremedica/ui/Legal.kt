@@ -1,22 +1,27 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -29,20 +34,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Palette
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
 
-// Ports the web app's legal pages (src/web/Legal.tsx).
+// The privacy policy and terms of use, as the web app shows them.
 
 enum class LegalPageName(val title: String) {
     Privacy("Privacy Policy"),
@@ -65,18 +64,18 @@ private sealed interface Section {
 /** A run of text that may hold bold leads, the contact address and links to the other page. */
 private class Text(val build: AnnotatedString.Builder.(Links) -> Unit)
 
-private class Links(val colors: Palette, val open: (LegalPageName) -> Unit)
+private class Links(val colors: ColorScheme, val open: (LegalPageName) -> Unit)
 
 private fun AnnotatedString.Builder.bold(text: String) = withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(text) }
 
 private fun AnnotatedString.Builder.mail(links: Links) = withLink(
-    LinkAnnotation.Url("mailto:$CONTACT", TextLinkStyles(SpanStyle(color = links.colors.accentText, textDecoration = TextDecoration.Underline))),
+    LinkAnnotation.Url("mailto:$CONTACT", TextLinkStyles(SpanStyle(color = links.colors.primary, textDecoration = TextDecoration.Underline))),
 ) { append(CONTACT) }
 
 private fun AnnotatedString.Builder.page(links: Links, page: LegalPageName) = withLink(
     LinkAnnotation.Clickable(
         page.name,
-        TextLinkStyles(SpanStyle(color = links.colors.accentText, textDecoration = TextDecoration.Underline)),
+        TextLinkStyles(SpanStyle(color = links.colors.primary, textDecoration = TextDecoration.Underline)),
     ) { links.open(page) },
 ) { append(page.title) }
 
@@ -215,58 +214,49 @@ private val Terms = listOf(
 )
 
 /** A legal page over the app; [onOpen] shows the other one from a link in its text and [onClose] returns to the app. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LegalPage(page: LegalPageName, onOpen: (LegalPageName) -> Unit, onClose: () -> Unit) {
-    val colors = Theme.colors
+    val colors = MaterialTheme.colorScheme
     val links = Links(colors, onOpen)
     val scroll = key(page) { rememberScrollState() }
     LaunchedEffect(page) { scroll.scrollTo(0) }
     BackHandler(onBack = onClose)
 
     val compact = LocalCompact.current
-    Column(Modifier.fillMaxSize().background(colors.canvas)) {
-        // A back arrow and the page's name; phones choose the theme in the account sheet, larger screens here.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(Icons.ArrowLeft, "Back to HomeoRemedica", onClose, size = 48.dp, iconSize = 22.dp, color = colors.text)
-            // The bar names the page, so the page does not repeat it.
-            BasicText(
-                page.title,
-                style = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 18.sp, fontWeight = FontWeight.Medium),
-                modifier = Modifier.weight(1f).semantics { heading() },
+    val type = MaterialTheme.typography
+    Scaffold(
+        topBar = {
+            // The bar names the page, so the page does not repeat it; phones choose the theme in the account sheet.
+            TopAppBar(
+                title = { Text(page.title, modifier = Modifier.semantics { heading() }) },
+                navigationIcon = { IconButton(onClose) { Icon(Icons.ArrowLeft, contentDescription = "Back to HomeoRemedica") } },
+                actions = { if (!compact) ThemeToggle() },
             )
-            if (!compact) ThemeToggle()
-        }
-        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
                     .widthIn(max = 736.dp)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = if (compact) 20.dp else 16.dp),
+                    .padding(horizontal = if (compact) 16.dp else 24.dp),
             ) {
-                val body = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = if (compact) 16.sp else 17.sp, lineHeight = if (compact) 1.55.em else 1.65.em)
+                val body = type.bodyLarge.copy(color = colors.onSurface)
                 SelectionContainer {
-                    Column(Modifier.padding(top = 4.dp, bottom = 48.dp)) {
-                        BasicText(
-                            "Effective $EFFECTIVE",
-                            style = TextStyle(color = colors.textSubtle, fontFamily = Fonts.sans, fontSize = 13.sp),
-                        )
+                    Column(Modifier.padding(top = 8.dp, bottom = 48.dp)) {
+                        Text("Effective $EFFECTIVE", style = type.labelLarge, color = colors.onSurfaceVariant)
                         for (section in if (page == LegalPageName.Privacy) Privacy else Terms) {
                             when (section) {
-                                is Section.Heading -> BasicText(
+                                is Section.Heading -> Text(
                                     section.text,
-                                    style = body.copy(fontWeight = FontWeight.SemiBold, lineHeight = 1.25.em),
+                                    style = type.titleMedium,
+                                    color = colors.onSurface,
                                     modifier = Modifier.padding(top = 32.dp).semantics { heading() },
                                 )
-                                is Section.Paragraph -> BasicText(
+                                is Section.Paragraph -> Text(
                                     buildAnnotatedString { section.text.build(this, links) },
                                     style = body,
                                     modifier = Modifier.padding(top = 12.dp),
@@ -274,8 +264,8 @@ fun LegalPage(page: LegalPageName, onOpen: (LegalPageName) -> Unit, onClose: () 
                                 is Section.Bullets -> Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     for (item in section.items) {
                                         Row {
-                                            BasicText("•", style = body, modifier = Modifier.padding(start = 8.dp).widthIn(min = 16.dp))
-                                            BasicText(buildAnnotatedString { item.build(this, links) }, style = body)
+                                            Text("•", style = body, modifier = Modifier.padding(start = 8.dp).widthIn(min = 16.dp))
+                                            Text(buildAnnotatedString { item.build(this, links) }, style = body)
                                         }
                                     }
                                 }

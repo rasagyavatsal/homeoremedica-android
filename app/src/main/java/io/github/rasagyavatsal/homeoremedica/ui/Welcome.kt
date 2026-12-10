@@ -19,18 +19,16 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
 
-// Ports the web app's empty chat (src/web/Welcome.tsx).
+// The empty chat.
 
-// The web app's `--duration-reveal`.
+/** How long the composer takes to rise in under the greeting. */
 const val REVEAL_MILLIS = 480
 
 /** When the greeting is half written, so the composer can rise in under it. */
@@ -65,10 +63,10 @@ private fun Tagline(text: String, align: TextAlign, modifier: Modifier) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     BasicText(
         text,
-        style = TextStyle(
-            color = Theme.colors.text,
+        // Material's display type, in the name's serif.
+        style = MaterialTheme.typography.displaySmall.copy(
+            color = MaterialTheme.colorScheme.onSurface,
             fontFamily = Fonts.brand,
-            fontSize = 40.sp,
             lineHeight = 1.15.em,
             textAlign = align,
         ),

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -15,7 +16,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.sp
 import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
 import kotlinx.coroutines.delay
 
 private const val HOLD_MILLIS = 250
@@ -43,7 +43,7 @@ fun LaunchScreen(onReveal: () -> Unit, onDone: () -> Unit) {
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = shown.value }
-            .background(Theme.colors.canvas)
+            .background(MaterialTheme.colorScheme.surface)
             // The app underneath is not touched through it.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
         contentAlignment = Alignment.Center,

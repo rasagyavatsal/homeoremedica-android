@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -136,13 +137,13 @@ fun Modifier.penStroke(pen: () -> Float): Modifier = drawWithContent {
  */
 @Composable
 fun Brand(modifier: Modifier = Modifier, fontSize: TextUnit = 23.sp, pen: () -> Float = { 1f }) {
-    val colors = Theme.colors
+    val colors = MaterialTheme.colorScheme
     BasicText(
         buildAnnotatedString {
-            withStyle(SpanStyle(color = colors.accentText, fontStyle = FontStyle.Italic)) { append("Homeo") }
+            withStyle(SpanStyle(color = colors.primary, fontStyle = FontStyle.Italic)) { append("Homeo") }
             append("Remedica")
         },
-        style = TextStyle(color = colors.text, fontFamily = Fonts.brand, fontSize = fontSize),
+        style = TextStyle(color = colors.onSurface, fontFamily = Fonts.brand, fontSize = fontSize),
         modifier = modifier
             .semantics { heading() }
             .penStroke(pen),
