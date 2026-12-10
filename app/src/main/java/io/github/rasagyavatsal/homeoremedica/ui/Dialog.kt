@@ -61,6 +61,8 @@ fun TaskPage(title: String, onClose: () -> Unit, content: @Composable () -> Unit
         return
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // It draws under the system bars, which take their icons' colour from this window, not the app's.
+        BarsFollowTheme()
         Scaffold(
             modifier = Modifier.semantics { paneTitle = title },
             // The content pads itself for the keyboard and the navigation bar.
