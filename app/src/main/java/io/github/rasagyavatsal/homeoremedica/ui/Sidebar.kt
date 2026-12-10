@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -194,7 +195,8 @@ private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onD
         selected = active,
         onClick = onOpen,
         badge = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The drawer item pads its badge by 24dp; the button's own 12dp inset would leave the icon 36dp in.
+            Row(Modifier.offset(x = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (LocalCompact.current) Text(chatTime(chat.updatedAt), style = MaterialTheme.typography.labelMedium)
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.MoreVert, contentDescription = "Actions for “${chat.title}”") }
