@@ -75,6 +75,7 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
                 // Only the way out: the header below names the page.
                 TopAppBar(
                     title = {},
+                    subtitle = {},
                     navigationIcon = {
                         IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close") }
                     },

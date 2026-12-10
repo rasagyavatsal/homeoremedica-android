@@ -1,8 +1,11 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -38,7 +40,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.rememberWideNavigationRailState
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -56,7 +57,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +75,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -372,12 +371,19 @@ private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> U
     }
     val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
     if (onMenu == null) {
-        // The drawer beside it takes the start edge, and a display cutout there with it.
-        TopAppBar(title = heading, colors = colors, windowInsets = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top))
+        // The rail beside it takes the start edge, and a display cutout there with it.
+        TopAppBar(
+            title = heading,
+            subtitle = {},
+            colors = colors,
+            windowInsets = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top),
+        )
         return
     }
-    CenterAlignedTopAppBar(
+    TopAppBar(
         title = heading,
+        subtitle = {},
+        titleHorizontalAlignment = Alignment.CenterHorizontally,
         navigationIcon = { IconButton(onMenu, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Menu, contentDescription = "Open chats") } },
         actions = {
             // The screen's main action stands out in a tonal container.
@@ -459,20 +465,8 @@ private fun UserMessage(content: String, modifier: Modifier) {
     // An open question folds again, even when it opened before a rotation measured it.
     val foldable = long || open
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
-        Surface(
-            shape = shape,
-            color = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
-            modifier = Modifier
-                .widthIn(max = maxWidth * 0.85f)
-                .then(
-                    if (foldable) {
-                        Modifier.clickable(onClickLabel = if (open) "Collapse question" else "Expand question") { open = !open }
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
+        val bubble = Modifier.widthIn(max = maxWidth * 0.85f)
+        val text = @Composable {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = if (foldable) 6.dp else 14.dp)) {
                 SelectionContainer {
                     Text(
@@ -494,6 +488,19 @@ private fun UserMessage(content: String, modifier: Modifier) {
                     )
                 }
             }
+        }
+        // A long question opens and folds as a clickable surface.
+        if (foldable) {
+            Surface(
+                onClick = { open = !open },
+                shape = shape,
+                color = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer,
+                modifier = bubble.semantics { onClick(label = if (open) "Collapse question" else "Expand question", action = null) },
+                content = text,
+            )
+        } else {
+            Surface(shape = shape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, modifier = bubble, content = text)
         }
     }
 }
@@ -617,64 +624,63 @@ private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit
     val colors = MaterialTheme.colorScheme
     val compact = LocalCompact.current
     val canSend = !state.busy && state.draft.isNotBlank()
-    val text = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(start = 20.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            BasicTextField(
-                value = state.draft,
-                onValueChange = onDraftChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp, max = 192.dp)
-                    .onPreviewKeyEvent { event ->
-                        // Enter sends; Shift+Enter adds a line.
-                        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
-                        if (enter && !event.isShiftPressed) {
-                            if (event.type == KeyEventType.KeyDown) onSubmit()
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                    .semantics { contentDescription = "Message" },
-                textStyle = text,
-                cursorBrush = SolidColor(colors.primary),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-                decorationBox = { field ->
-                    Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                        if (state.draft.isEmpty()) {
-                            Text(
-                                // Short enough for one line of a phone's box.
-                                if (compact) "Ask about a remedy or symptom…" else "Ask about a remedy, symptom or principle…",
-                                style = text,
-                                color = colors.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        field()
-                    }
-                },
-            )
-            Row(Modifier.heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (state.draft.length >= COUNTER_FROM) {
-                    val count = NumberFormat.getIntegerInstance()
-                    Text(
-                        "${count.format(state.draft.length)} / ${count.format(MAX_QUESTION_CHARS)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
+    val container = colors.surfaceContainerHigh
+    TextField(
+        value = state.draft,
+        onValueChange = onDraftChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp, max = 240.dp)
+            .onPreviewKeyEvent { event ->
+                // Enter sends; Shift+Enter adds a line.
+                val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                if (enter && !event.isShiftPressed) {
+                    if (event.type == KeyEventType.KeyDown) onSubmit()
+                    true
+                } else {
+                    false
                 }
-                if (state.busy) StopButton(onStop) else SendButton(canSend, onSubmit)
             }
-        }
-    }
+            .semantics { contentDescription = "Message" },
+        textStyle = MaterialTheme.typography.bodyLarge,
+        placeholder = {
+            Text(
+                // Short enough for one line of a phone's box.
+                if (compact) "Ask about a remedy or symptom…" else "Ask about a remedy, symptom or principle…",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingIcon = {
+            Box(Modifier.padding(end = 4.dp)) { if (state.busy) StopButton(onStop) else SendButton(canSend, onSubmit) }
+        },
+        // A count of what is left, once the question nears its limit.
+        supportingText = if (state.draft.length >= COUNTER_FROM) {
+            {
+                val count = NumberFormat.getIntegerInstance()
+                Text(
+                    "${count.format(state.draft.length)} / ${count.format(MAX_QUESTION_CHARS)}",
+                    textAlign = TextAlign.End,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        } else {
+            null
+        },
+        maxLines = 6,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = container,
+            unfocusedContainerColor = container,
+            disabledContainerColor = container,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+        ),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+        keyboardActions = KeyboardActions(onSend = { onSubmit() }),
+    )
 }
 
 @Composable
