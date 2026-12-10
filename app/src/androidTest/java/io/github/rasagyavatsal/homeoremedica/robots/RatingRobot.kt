@@ -1,7 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica.robots
 
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
@@ -21,7 +21,7 @@ class RatingRobot(rule: ComposeTestRule) : Robot(rule) {
         press(hasContentDescription("Send comment"))
     }
 
-    fun isRatedDown() = waitFor(hasContentDescription("Not helpful") and isSelected())
+    fun isRatedDown() = waitFor(hasContentDescription("Not helpful") and isOn())
 
-    fun isRatedUp() = waitFor(hasContentDescription("Helpful") and isSelected())
+    fun isRatedUp() = waitFor(hasContentDescription("Helpful") and isOn())
 }

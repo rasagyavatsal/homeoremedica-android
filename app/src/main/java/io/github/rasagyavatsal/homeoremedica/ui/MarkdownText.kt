@@ -48,11 +48,13 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.rasagyavatsal.homeoremedica.answer.Block
 import io.github.rasagyavatsal.homeoremedica.answer.Inline
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Palette
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
 
-// Renders a parsed answer with the web app's `.answer` styles, or a passage with its `.source-text` ones.
+// Renders a parsed answer or a passage from the books in Material's type scale.
 
 private const val CITATION_PREFIX = "cite-"
 
@@ -66,8 +68,8 @@ fun MarkdownText(
     citationLabel: CitationLabel,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Theme.colors
-    val body = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 17.sp, lineHeight = 1.65.em)
+    val colors = MaterialTheme.colorScheme
+    val body = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
     Column(modifier) {
         Blocks(blocks, body, colors, onCitation, citationLabel, passage = false)
     }
@@ -76,8 +78,8 @@ fun MarkdownText(
 /** A passage from the books: links are plain text and headings are small labels. */
 @Composable
 fun PassageText(blocks: List<Block>, modifier: Modifier = Modifier) {
-    val colors = Theme.colors
-    val body = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = 15.sp, lineHeight = 1.65.em)
+    val colors = MaterialTheme.colorScheme
+    val body = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
     Column(modifier) {
         Blocks(blocks, body, colors, onCitation = {}, label = { "" }, passage = true)
     }
@@ -87,7 +89,7 @@ fun PassageText(blocks: List<Block>, modifier: Modifier = Modifier) {
 private fun Blocks(
     blocks: List<Block>,
     style: TextStyle,
-    colors: Palette,
+    colors: ColorScheme,
     onCitation: (Int) -> Unit,
     label: CitationLabel,
     passage: Boolean,
@@ -115,7 +117,7 @@ private fun Blocks(
 private fun BlockView(
     block: Block,
     style: TextStyle,
-    colors: Palette,
+    colors: ColorScheme,
     onCitation: (Int) -> Unit,
     label: CitationLabel,
     passage: Boolean,
@@ -124,17 +126,10 @@ private fun BlockView(
         is Block.Paragraph -> InlineText(block.inlines, style, colors, onCitation, label, links = !passage)
         is Block.Heading -> InlineText(
             block.inlines,
-            if (passage) {
-                style.copy(
-                    color = colors.textMuted,
-                    fontFamily = Fonts.sans,
-                    fontSize = 12.sp,
-                    lineHeight = 1.4.em,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.06.em,
-                )
-            } else {
-                style.copy(fontSize = if (block.level == 1) 22.sp else 19.sp, lineHeight = 1.4.em, fontWeight = FontWeight.SemiBold)
+            when {
+                passage -> MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant)
+                block.level == 1 -> MaterialTheme.typography.titleLarge.copy(color = colors.onSurface)
+                else -> MaterialTheme.typography.titleMedium.copy(color = colors.onSurface)
             },
             colors,
             onCitation,
@@ -148,7 +143,7 @@ private fun BlockView(
                 Row {
                     BasicText(
                         if (block.ordered) "${block.start + index}." else "•",
-                        style = style.copy(color = colors.textSubtle, textAlign = TextAlign.End),
+                        style = style.copy(color = colors.onSurfaceVariant, textAlign = TextAlign.End),
                         modifier = Modifier.width(20.dp).alignByBaseline(),
                     )
                     Column(Modifier.padding(start = 8.dp).alignByBaseline()) {
@@ -158,30 +153,26 @@ private fun BlockView(
             }
         }
         is Block.Quote -> {
-            val line = colors.borderStrong
+            val line = colors.outlineVariant
             Column(
                 Modifier
                     .drawBehind { drawRect(line, size = size.copy(width = 2.dp.toPx())) }
                     .padding(start = 16.dp),
             ) {
-                Blocks(block.blocks, style.copy(color = colors.textMuted), colors, onCitation, label, passage)
+                Blocks(block.blocks, style.copy(color = colors.onSurfaceVariant), colors, onCitation, label, passage)
             }
         }
         is Block.CodeBlock -> Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.surfaceSunken)
-                .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.medium)
+                .background(colors.surfaceContainerHigh)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            BasicText(block.code, style = style.copy(fontFamily = Fonts.mono, fontSize = 13.6.sp, lineHeight = 1.5.em), softWrap = false)
+            BasicText(block.code, style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, fontFamily = Fonts.mono), softWrap = false)
         }
-        Block.Rule -> {
-            val line = colors.border
-            Spacer(Modifier.fillMaxWidth().height(1.dp).drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) })
-        }
+        Block.Rule -> HorizontalDivider()
     }
 }
 
@@ -189,7 +180,7 @@ private fun BlockView(
 private fun InlineText(
     inlines: List<Inline>,
     style: TextStyle,
-    colors: Palette,
+    colors: ColorScheme,
     onCitation: (Int) -> Unit,
     label: CitationLabel,
     links: Boolean,
@@ -209,27 +200,24 @@ private fun InlineText(
     BasicText(text, style = style, inlineContent = chips)
 }
 
+/** A source's number in the text, in a small secondary container that opens the source. */
 @Composable
 private fun CitationChip(number: Int, onCitation: (Int) -> Unit, description: String) {
-    val colors = Theme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
+    val colors = MaterialTheme.colorScheme
     Box(
         Modifier
             .padding(start = 2.dp, end = 1.dp)
             .fillMaxSize()
             .clip(RoundedCornerShape(6.dp))
-            .background(if (pressed) colors.accentSoftHover else colors.accentSoft)
-            .pressable(interactionSource = interactions) { onCitation(number) }
+            .background(colors.secondaryContainer)
+            .clickable { onCitation(number) }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             number.toString(),
-            style = TextStyle(
-                color = colors.accentText,
-                fontFamily = Fonts.sans,
-                fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = colors.onSecondaryContainer,
                 lineHeight = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
@@ -250,20 +238,20 @@ private fun citations(inlines: List<Inline>): Set<Int> = buildSet {
     }
 }
 
-private fun annotate(inlines: List<Inline>, colors: Palette, links: Boolean): AnnotatedString = buildAnnotatedString {
+private fun annotate(inlines: List<Inline>, colors: ColorScheme, links: Boolean): AnnotatedString = buildAnnotatedString {
     fun append(inlines: List<Inline>) {
         for (inline in inlines) {
             when (inline) {
                 is Inline.Text -> append(inline.text)
                 is Inline.Emphasis -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inline.children) }
                 is Inline.Strong -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(inline.children) }
-                is Inline.Code -> withStyle(SpanStyle(fontFamily = Fonts.mono, fontSize = 0.8.em, background = colors.surfaceSunken)) {
+                is Inline.Code -> withStyle(SpanStyle(fontFamily = Fonts.mono, fontSize = 0.8.em, background = colors.surfaceContainerHigh)) {
                     append(inline.code)
                 }
                 is Inline.Link -> if (!links) append(inline.children) else withLink(
                     LinkAnnotation.Url(
                         inline.destination,
-                        TextLinkStyles(SpanStyle(color = colors.accentText, textDecoration = TextDecoration.Underline)),
+                        TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)),
                     ),
                 ) { append(inline.children) }
                 is Inline.Citation -> appendInlineContent("$CITATION_PREFIX${inline.number}", "[${inline.number}]")

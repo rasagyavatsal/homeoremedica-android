@@ -81,13 +81,27 @@ import io.github.rasagyavatsal.homeoremedica.api.MAX_FEEDBACK_COMMENT_CHARS
 import io.github.rasagyavatsal.homeoremedica.api.Rating
 import io.github.rasagyavatsal.homeoremedica.chat.Unrated
 import io.github.rasagyavatsal.homeoremedica.ui.theme.Ease
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Ports the web app's ratings (src/web/Rating.tsx and src/web/AnswerFeedback.tsx).
+// Ratings for answers and passages, and the feedback that follows them.
 
 private const val SPARKS = 6
 private val Overshoot = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
@@ -116,7 +130,7 @@ fun RatingButtons(
         if (next != rating) haptics.performHapticFeedback(if (next == null) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
         onRate(next)
     }
-    Row(modifier.semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier.semantics { contentDescription = label }) {
         Thumb(Rating.Up, rating, up, if (rating == Rating.Up) bursts else 0, wave && rating == null) { choose(Rating.Up) }
         Thumb(Rating.Down, rating, down, 0, wave = false) { choose(Rating.Down) }
     }
@@ -124,18 +138,10 @@ fun RatingButtons(
 
 @Composable
 private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wave: Boolean, onClick: () -> Unit) {
-    val colors = Theme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
+    val colors = MaterialTheme.colorScheme
     val chosen = rating == choice
-    val color = when {
-        pressed -> colors.text
-        chosen && choice == Rating.Up -> colors.accent
-        chosen -> colors.text
-        else -> colors.textSubtle
-    }
     // Once rated, the other thumb steps back.
-    val alpha by animateFloatAsState(if (rating != null && !chosen && !pressed) 0.45f else 1f, tween(200, easing = Ease), label = "thumb")
+    val alpha by animateFloatAsState(if (rating != null && !chosen) 0.45f else 1f, tween(200, easing = Ease), label = "thumb")
     val motion = remember { Animatable(0f) }
     LaunchedEffect(chosen) {
         if (chosen) motion.animateTo(1f, tween(if (choice == Rating.Up) 440 else 380, easing = if (choice == Rating.Up) Overshoot else Ease))
@@ -160,30 +166,25 @@ private fun Thumb(choice: Rating, rating: Rating?, label: String, burst: Int, wa
         )
     }
     val compact = LocalCompact.current
-    Box(
-        Modifier
-            .size(if (compact) 44.dp else 28.dp)
-            .clip(RoundedCornerShape(if (compact) 10.dp else 6.dp))
-            .background(if (pressed) colors.surfaceHover else Color.Transparent)
-            .pressable(label = label, interactionSource = interactions, onClick = onClick)
-            .semantics {
-                contentDescription = label
-                selected = chosen
-            }
-            .graphicsLayer { this.alpha = alpha },
-        contentAlignment = Alignment.Center,
+    IconToggleButton(
+        checked = chosen,
+        onCheckedChange = { onClick() },
+        colors = IconButtonDefaults.iconToggleButtonColors(
+            contentColor = colors.onSurfaceVariant,
+            checkedContentColor = if (choice == Rating.Up) colors.primary else colors.onSurface,
+        ),
+        modifier = Modifier.graphicsLayer { this.alpha = alpha },
     ) {
-        if (burst > 0) key(burst) { Burst(colors.accent) }
+        if (burst > 0) key(burst) { Burst(colors.primary) }
         val icon: ImageVector = when (choice) {
             Rating.Up -> if (chosen) Icons.ThumbUpChosen else Icons.ThumbUp
             Rating.Down -> if (chosen) Icons.ThumbDownChosen else Icons.ThumbDown
         }
         Icon(
             icon,
-            color,
-            if (compact) 20.dp else 16.dp,
-            Modifier.graphicsLayer {
-                // The web app's rating-pop and rating-dip, which peak a third of the way through.
+            contentDescription = label,
+            modifier = Modifier.size(if (compact) 24.dp else 20.dp).graphicsLayer {
+                // A pop for a thumb up and a dip for a thumb down, which peak a third of the way through.
                 val peak = (if (motion.value < 0.35f) motion.value / 0.35f else (1 - motion.value) / 0.65f).coerceIn(0f, 1f)
                 if (choice == Rating.Up) {
                     scaleX = 1 + 0.32f * peak
@@ -231,6 +232,7 @@ private fun Burst(color: Color) {
  * and in a box under the thumbs on wide screens, where it does so while the box is open. [onNote] says
  * whether the note was saved.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnswerFeedback(
     ratings: AnswerRatings?,
@@ -290,11 +292,10 @@ fun AnswerFeedback(
     val reasonChips = @Composable {
         FlowRow(
             Modifier.semantics { contentDescription = "What went wrong" },
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 4.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FeedbackReason.entries.forEachIndexed { index, reason ->
-                ReasonChip(reason.label, reason in reasons, Modifier.rise(reason, 200, 50 * index), large = compact) {
+                ReasonChip(reason.label, reason in reasons, Modifier.rise(reason, 200, 50 * index)) {
                     onNote(if (reason in reasons) reasons - reason else reasons + reason, null) {}
                 }
             }
@@ -320,16 +321,18 @@ fun AnswerFeedback(
         }
         if (compact) {
             if (shown) {
-                BottomSheet(
-                    "Feedback",
-                    { open = false },
-                    title = if (rating == Rating.Down) "What went wrong?" else "What helped?",
-                ) {
-                    val close = ::dismiss
+                val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                val scope = rememberCoroutineScope()
+                ModalBottomSheet({ open = false }, sheetState = sheet) {
                     Column(
-                        Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+                        Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp).semantics { paneTitle = "Feedback" },
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        Text(
+                            if (rating == Rating.Down) "What went wrong?" else "What helped?",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { heading() },
+                        )
                         if (rating == Rating.Down) reasonChips()
                         CommentBox(
                             draft,
@@ -338,10 +341,9 @@ fun AnswerFeedback(
                             changed,
                             {
                                 send()
-                                close()
+                                scope.launch { sheet.hide() }.invokeOnCompletion { open = false }
                             },
                             Modifier,
-                            large = true,
                         )
                     }
                 }
@@ -384,34 +386,21 @@ private fun SentCheck() {
             },
         )
     }
-    Icon(Icons.Check, Theme.colors.accent, 16.dp, Modifier.graphicsLayer { this.alpha = alpha.value })
+    Icon(Icons.Check, contentDescription = null, Modifier.size(18.dp).graphicsLayer { this.alpha = alpha.value }, tint = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
-private fun ReasonChip(text: String, chosen: Boolean, modifier: Modifier, large: Boolean = false, onClick: () -> Unit) {
-    val colors = Theme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
-    BasicText(
-        text,
-        style = TextStyle(
-            color = if (chosen) colors.accentText else if (pressed) colors.text else colors.textMuted,
-            fontFamily = Fonts.sans,
-            fontSize = if (large) 14.sp else 12.sp,
-            fontWeight = FontWeight.Medium,
-        ),
-        modifier = modifier
-            .clip(Pill)
-            .background(if (chosen) colors.accentSoft else colors.surface)
-            .border(1.dp, if (chosen) colors.accentBorder else if (pressed) colors.borderStrong else colors.border, Pill)
-            .pressable(label = text, interactionSource = interactions, onClick = onClick)
-            .semantics { selected = chosen }
-            .heightIn(min = if (large) 40.dp else 28.dp)
-            .wrapContentHeight(Alignment.CenterVertically)
-            .padding(horizontal = if (large) 16.dp else 12.dp, vertical = 6.dp),
+private fun ReasonChip(text: String, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    FilterChip(
+        selected = chosen,
+        onClick = onClick,
+        label = { Text(text) },
+        leadingIcon = if (chosen) ({ Icon(Icons.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+        modifier = modifier,
     )
 }
 
+/** A comment's outlined field, with a button at its end that sends it. */
 @Composable
 private fun CommentBox(
     value: String,
@@ -420,62 +409,30 @@ private fun CommentBox(
     canSend: Boolean,
     onSend: () -> Unit,
     fieldModifier: Modifier,
-    large: Boolean = false,
 ) {
-    val colors = Theme.colors
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
-    val text = TextStyle(color = colors.text, fontFamily = Fonts.sans, fontSize = if (large) 15.sp else 13.sp, lineHeight = 1.4.em)
-    Row(
-        Modifier
-            .padding(top = if (large) 0.dp else 8.dp)
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder) },
+        trailingIcon = {
+            IconButton(onSend, enabled = canSend) { Icon(Icons.ArrowUp, contentDescription = "Send comment") }
+        },
+        maxLines = 5,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+        keyboardActions = KeyboardActions(onSend = { onSend() }),
+        modifier = fieldModifier
+            .padding(top = 8.dp)
             .fillMaxWidth()
-            .background(colors.surfaceRaised, shape)
-            .border(1.dp, if (focused) colors.accent else colors.borderStrong, shape)
-            .padding(start = 12.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        BasicTextField(
-            value,
-            onValueChange,
-            fieldModifier
-                .weight(1f)
-                .heightIn(min = if (large) 32.dp else 0.dp, max = 128.dp)
-                .padding(vertical = if (large) 8.dp else 4.dp)
-                .onPreviewKeyEvent { event ->
-                    // Enter sends; Shift+Enter adds a line.
-                    val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
-                    if (enter && !event.isShiftPressed) {
-                        if (event.type == KeyEventType.KeyDown) onSend()
-                        true
-                    } else {
-                        false
-                    }
+            .onPreviewKeyEvent { event ->
+                // Enter sends; Shift+Enter adds a line.
+                val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                if (enter && !event.isShiftPressed) {
+                    if (event.type == KeyEventType.KeyDown) onSend()
+                    true
+                } else {
+                    false
                 }
-                .semantics { contentDescription = "Comment" },
-            textStyle = text,
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { onSend() }),
-            interactionSource = interactions,
-            decorationBox = { inner ->
-                Box {
-                    if (value.isEmpty()) BasicText(placeholder, style = text.copy(color = colors.textSubtle))
-                    inner()
-                }
-            },
-        )
-        Box(
-            Modifier
-                .size(if (large) 40.dp else 28.dp)
-                .background(if (canSend) colors.accent else colors.surfaceSelected, RoundedCornerShape(if (large) 10.dp else 6.dp))
-                .pressable(canSend, label = "Send comment", onClick = onSend)
-                .semantics { contentDescription = "Send comment" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.ArrowUp, if (canSend) colors.textOnAccent else colors.textSubtle, 16.dp)
-        }
-    }
+            }
+            .semantics { contentDescription = "Comment" },
+    )
 }

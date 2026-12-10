@@ -7,8 +7,13 @@ import android.content.Context
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,18 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import io.github.rasagyavatsal.homeoremedica.BuildConfig
 import io.github.rasagyavatsal.homeoremedica.answer.citedNumbers
@@ -53,12 +53,10 @@ import io.github.rasagyavatsal.homeoremedica.answer.label
 import io.github.rasagyavatsal.homeoremedica.answer.parseAnswer
 import io.github.rasagyavatsal.homeoremedica.answer.referencedNumbers
 import io.github.rasagyavatsal.homeoremedica.api.Citation
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
-import io.github.rasagyavatsal.homeoremedica.ui.theme.Theme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// Ports the web app's answer view (src/web/Answer.tsx) and its references (src/web/Thread.tsx).
+// An answer, its references and its actions.
 
 /**
  * An answer's Markdown, with source labels such as `[2]` as chips, then [note]. Once it has stopped
@@ -109,12 +107,12 @@ fun Answer(
             }
             val row = @Composable {
                 if (actions != null) {
-                    Box(Modifier.padding(top = if (compact) 4.dp else 12.dp)) { actions(buttons) }
+                    Box(Modifier.padding(top = if (compact) 4.dp else 8.dp)) { actions(buttons) }
                 } else if (compact) {
                     // The first icon lines up with the answer's text.
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp).offset(x = -ActionInset), content = buttons)
                 } else {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End, content = buttons)
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End, content = buttons)
                 }
             }
             // Phones put the answer's actions straight under it, where a thumb expects them.
@@ -129,68 +127,62 @@ fun Answer(
     }
 }
 
-/** A phone's action button, and how far its icon sits in from its edge. */
-private val ActionSize = 48.dp
-private val ActionIcon = 22.dp
-private val ActionInset = (ActionSize - ActionIcon) / 2
+/** A phone's action icon, and how far it sits in from the edge of its 48dp target. */
+private val ActionIcon = 24.dp
+private val ActionInset = (48.dp - ActionIcon) / 2
 
 /** How far the conversation's items sit from the screen's sides, which a row that scrolls sideways reaches past. */
 val LocalGutter = compositionLocalOf { 16.dp }
 
 /**
- * One row under an answer that counts the passages it cites, or every passage it retrieved if it
- * cites none, as the web app's; it opens the first of them, and the sheet swipes between the rest.
+ * An assist chip under an answer that counts the passages it cites, or every passage it retrieved if it
+ * cites none; it opens the first of them, and the sheet swipes between the rest.
  */
 @Composable
 private fun References(sources: List<Citation>, cited: Set<Int>, active: Int?, onOpen: (Int) -> Unit) {
-    val colors = Theme.colors
+    val colors = MaterialTheme.colorScheme
     val listed = referencedNumbers(sources.size, cited)
     val first = listed.firstOrNull() ?: return
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
-    val highlighted = pressed || active in listed
+    val highlighted = active in listed
     val count = if (listed.size == 1) "1 reference" else "${listed.size} references"
-    Row(
-        Modifier
-            .padding(top = if (LocalCompact.current) 12.dp else 24.dp)
-            .rise(sources, 320)
-            .clip(Pill)
-            .background(if (highlighted) colors.accentSoft else colors.surface)
-            .border(1.dp, if (highlighted) colors.accentBorder else colors.border, Pill)
-            .pressable(label = "Open references", interactionSource = interactions) { onOpen(first) }
-            .semantics(mergeDescendants = true) { contentDescription = count }
-            .padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (number in listed.take(3)) {
-                Box(
-                    Modifier
-                        .defaultMinSize(minWidth = 20.dp)
-                        .height(20.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (highlighted) colors.accentSoftHover else colors.accentSoft)
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        number.toString(),
-                        style = TextStyle(
-                            color = colors.accentText,
-                            fontFamily = Fonts.sans,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            fontFeatureSettings = "tnum",
-                        ),
-                    )
+    AssistChip(
+        onClick = { onOpen(first) },
+        label = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (number in listed.take(3)) {
+                        Box(
+                            Modifier
+                                .defaultMinSize(minWidth = 20.dp)
+                                .height(20.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(colors.secondaryContainer)
+                                .padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                number.toString(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = colors.onSecondaryContainer,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
+                Text(count)
             }
-        }
-        BasicText(count, style = TextStyle(color = if (highlighted) colors.text else colors.textMuted, fontFamily = Fonts.sans, fontSize = 14.sp))
-        Icon(Icons.Chevron, colors.textMuted, 16.dp)
-    }
+        },
+        trailingIcon = { Icon(Icons.Chevron, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+        colors = if (highlighted) AssistChipDefaults.assistChipColors(containerColor = colors.secondaryContainer) else AssistChipDefaults.assistChipColors(),
+        border = if (highlighted) null else AssistChipDefaults.assistChipBorder(enabled = true),
+        modifier = Modifier
+            .padding(top = if (LocalCompact.current) 8.dp else 16.dp)
+            .rise(sources, 320)
+            .semantics(mergeDescendants = true) {
+                contentDescription = count
+                onClick(label = "Open references", action = null)
+            },
+    )
 }
 
 private const val REPORT_EMAIL = "rasagyavatsal@outlook.com"
@@ -221,22 +213,12 @@ private fun share(context: Context, answer: String) {
     context.startActivity(Intent.createChooser(send, "Share answer"))
 }
 
-/** One of an answer's actions: an icon that darkens when pressed, large enough for a finger on phones. */
+/** One of an answer's actions: a standard icon button. */
 @Composable
 private fun ActionButton(icon: ImageVector, label: String, description: String = label, onClick: () -> Unit) {
-    val colors = Theme.colors
     val compact = LocalCompact.current
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.pressed()
-    Box(
-        Modifier
-            .size(if (compact) ActionSize else 30.dp)
-            .clip(if (compact) Pill else RoundedCornerShape(8.dp))
-            .background(if (pressed) colors.surfaceHover else Color.Transparent)
-            .pressable(label = label, interactionSource = interactions, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, if (pressed) colors.text else colors.textMuted, if (compact) ActionIcon else 15.dp, contentDescription = description)
+    IconButton(onClick, Modifier.semantics { onClick(label = label, action = null) }) {
+        Icon(icon, contentDescription = description, Modifier.size(if (compact) ActionIcon else 20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
