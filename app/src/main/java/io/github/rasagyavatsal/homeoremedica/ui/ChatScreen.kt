@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -368,7 +370,8 @@ private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> U
     }
     val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
     if (onMenu == null) {
-        TopAppBar(title = heading, colors = colors)
+        // The drawer beside it takes the start edge, and a display cutout there with it.
+        TopAppBar(title = heading, colors = colors, windowInsets = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top))
         return
     }
     CenterAlignedTopAppBar(
