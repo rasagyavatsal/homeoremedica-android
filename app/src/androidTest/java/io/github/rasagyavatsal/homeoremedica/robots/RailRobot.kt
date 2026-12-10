@@ -11,16 +11,16 @@ import androidx.compose.ui.test.performTouchInput
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
 
 /**
- * The chats: a modal navigation drawer over the chat on phones and a permanent one beside it on wide
+ * The chats: an expanded navigation rail, modal over the chat on phones and docked beside it on wide
  * screens, so the same steps work on both.
  */
-class DrawerRobot(rule: ComposeTestRule) : Robot(rule) {
+class RailRobot(rule: ComposeTestRule) : Robot(rule) {
     fun open() {
         if (!exists(button("New chat"))) tap(hasContentDescription("Open chats"))
         waitFor(button("New chat"))
     }
 
-    /** Close the modal drawer with Back; the permanent drawer on wide screens, which has no menu button, stays. */
+    /** Close the modal rail with Back; the docked rail on wide screens, which has no menu button, stays. */
     fun close() {
         if (exists(hasContentDescription("Open chats")) && exists(button("New chat"))) {
             Espresso.pressBack()
@@ -28,22 +28,22 @@ class DrawerRobot(rule: ComposeTestRule) : Robot(rule) {
         }
     }
 
-    /** Drag the chat sideways, which pulls the drawer in. */
+    /** Drag the chat sideways, which pulls the rail in. */
     fun swipeOpen() {
         rule.onRoot().performTouchInput { swipeRight(startX = width * 0.2f, endX = width * 0.9f) }
         waitFor(button("New chat"))
     }
 
-    /** Drag the drawer back out of the way. */
+    /** Drag the rail back out of the way. It is a window of its own over the chat, so the drag is on it. */
     fun swipeClosed() {
-        rule.onRoot().performTouchInput { swipeLeft(startX = width * 0.6f, endX = width * 0.05f) }
+        rule.onNode(hasContentDescription("Chats")).performTouchInput { swipeLeft(startX = width * 0.9f, endX = 0f) }
         waitForNo(button("New chat"))
     }
 
-    /** Start a new chat, which closes the drawer. */
+    /** Start a new chat, which closes the rail. */
     fun newChat() = tap(button("New chat"))
 
-    /** Open the chat titled [title], which closes the drawer. */
+    /** Open the chat titled [title], which closes the rail. */
     fun openChat(title: String) = tap(chat(title))
 
     /** Delete the chat titled [title] from its menu, which the snackbar that follows can undo. */
@@ -64,7 +64,7 @@ class DrawerRobot(rule: ComposeTestRule) : Robot(rule) {
     private fun chat(title: String) = hasText(title) and hasClickLabel("Open chat")
 }
 
-fun AppRule.drawer(block: DrawerRobot.() -> Unit) = DrawerRobot(compose).apply {
+fun AppRule.rail(block: RailRobot.() -> Unit) = RailRobot(compose).apply {
     open()
     block()
 }

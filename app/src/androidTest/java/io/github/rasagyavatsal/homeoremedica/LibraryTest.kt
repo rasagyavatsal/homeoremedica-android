@@ -1,9 +1,9 @@
 package io.github.rasagyavatsal.homeoremedica
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.rasagyavatsal.homeoremedica.robots.DrawerRobot
+import io.github.rasagyavatsal.homeoremedica.robots.RailRobot
 import io.github.rasagyavatsal.homeoremedica.robots.chat
-import io.github.rasagyavatsal.homeoremedica.robots.drawer
+import io.github.rasagyavatsal.homeoremedica.robots.rail
 import io.github.rasagyavatsal.homeoremedica.robots.start
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
 import io.github.rasagyavatsal.homeoremedica.support.Device
@@ -31,13 +31,13 @@ class LibraryTest {
     fun startsANewChatAndOpensAnEarlierOne() {
         app.start()
         app.chat { askAndWait("chilly and constipated") }
-        app.drawer { newChat() }
+        app.rail { newChat() }
         app.chat {
             seesWelcome()
             askAndWait("weeps easily")
         }
 
-        app.drawer {
+        app.rail {
             lists("weeps easily", "chilly and constipated")
             openChat("chilly and constipated")
         }
@@ -48,7 +48,7 @@ class LibraryTest {
     fun opensAndClosesTheChatsWithASwipe() {
         app.start()
         app.chat { askAndWait("restless legs") }
-        DrawerRobot(app.compose).apply {
+        RailRobot(app.compose).apply {
             swipeOpen()
             lists("restless legs")
             swipeClosed()
@@ -59,13 +59,13 @@ class LibraryTest {
     fun putsADeletedChatBackWithUndo() {
         app.start()
         app.chat { askAndWait("restless legs") }
-        app.drawer { delete("restless legs") }
+        app.rail { delete("restless legs") }
         app.chat {
             seesNotice("Chat deleted")
             undo()
             seesQuestion("restless legs")
         }
-        app.drawer { lists("restless legs") }
+        app.rail { lists("restless legs") }
         eventually { assertEquals(listOf("restless legs"), Device.chatTitles()) }
     }
 
@@ -73,7 +73,7 @@ class LibraryTest {
     fun deletesAChat() {
         app.start()
         app.chat { askAndWait("restless legs") }
-        app.drawer {
+        app.rail {
             delete("restless legs")
             isEmpty()
         }

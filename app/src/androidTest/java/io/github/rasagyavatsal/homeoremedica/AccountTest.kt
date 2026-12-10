@@ -2,7 +2,7 @@ package io.github.rasagyavatsal.homeoremedica
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.rasagyavatsal.homeoremedica.robots.chat
-import io.github.rasagyavatsal.homeoremedica.robots.drawer
+import io.github.rasagyavatsal.homeoremedica.robots.rail
 import io.github.rasagyavatsal.homeoremedica.robots.start
 import io.github.rasagyavatsal.homeoremedica.support.Accounts
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
@@ -23,7 +23,7 @@ class AccountTest {
     fun syncsChatsOnceANewAccountVerifiesItsEmail() {
         val user = Accounts.newUser()
         app.start()
-        app.drawer {
+        app.rail {
             account { openSignIn().createAccount(user) }
             close()
         }
@@ -40,7 +40,7 @@ class AccountTest {
         app.leaveAndComeBack()
 
         eventually { assertEquals(listOf("cannot bear to be touched"), Server.chatTitles(user)) }
-        app.drawer {
+        app.rail {
             lists("cannot bear to be touched")
             account { offersNoVerificationEmail() }
         }
@@ -53,7 +53,7 @@ class AccountTest {
         app.chat { askAndWait("chilly and constipated") }
         eventually { assertEquals(listOf("chilly and constipated"), Device.chatTitles()) }
 
-        app.drawer {
+        app.rail {
             account {
                 signIn(user)
                 showsAccount(user.email)
@@ -66,14 +66,14 @@ class AccountTest {
     fun signsOutToTheDevicesChatsAndBackInToTheAccounts() {
         val user = Accounts.createUser()
         app.start()
-        app.drawer {
+        app.rail {
             account { signIn(user) }
             close()
         }
         app.chat { askAndWait("aversion to company") }
         eventually { assertEquals(listOf("aversion to company"), Server.chatTitles(user)) }
 
-        app.drawer {
+        app.rail {
             account {
                 signOut()
                 showsGuest()
@@ -88,7 +88,7 @@ class AccountTest {
     fun sendsAPasswordResetLink() {
         val user = Accounts.createUser()
         app.start()
-        app.drawer { account { openSignIn().resetPassword(user.email) } }
+        app.rail { account { openSignIn().resetPassword(user.email) } }
         Accounts.emailedLink(user.email, "PASSWORD_RESET")
     }
 
@@ -96,14 +96,14 @@ class AccountTest {
     fun deletesTheAccountAndItsChats() {
         val user = Accounts.createUser()
         app.start()
-        app.drawer {
+        app.rail {
             account { signIn(user) }
             close()
         }
         app.chat { askAndWait("fear of thunderstorms") }
         eventually { assertEquals(listOf("fear of thunderstorms"), Server.chatTitles(user)) }
 
-        app.drawer {
+        app.rail {
             account {
                 deleteAccount()
                 showsGuest()

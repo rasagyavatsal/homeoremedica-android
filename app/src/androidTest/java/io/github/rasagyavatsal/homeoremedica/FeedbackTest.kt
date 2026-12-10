@@ -5,7 +5,7 @@ import io.github.rasagyavatsal.homeoremedica.api.FeedbackReason
 import io.github.rasagyavatsal.homeoremedica.api.Rating
 import io.github.rasagyavatsal.homeoremedica.robots.ChatRobot
 import io.github.rasagyavatsal.homeoremedica.robots.chat
-import io.github.rasagyavatsal.homeoremedica.robots.drawer
+import io.github.rasagyavatsal.homeoremedica.robots.rail
 import io.github.rasagyavatsal.homeoremedica.robots.start
 import io.github.rasagyavatsal.homeoremedica.support.ANSWER
 import io.github.rasagyavatsal.homeoremedica.support.Accounts
@@ -72,7 +72,7 @@ class FeedbackTest {
     private fun signedIn(): TestUser {
         val user = Accounts.createUser()
         app.start()
-        app.drawer {
+        app.rail {
             account { signIn(user) }
             close()
         }
